@@ -17,7 +17,7 @@ const config = {
   plugins: {
     updater: {
       pubkey,
-      endpoints: ['https://github.com/vivibbits/lifequest-companion/releases/latest/download/latest.json'],
+      endpoints: ['https://github.com/vivibbits/bbits-companions-audit/releases/latest/download/latest.json'],
     },
   },
 };

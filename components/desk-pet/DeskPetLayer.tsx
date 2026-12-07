@@ -205,6 +205,7 @@ export interface DeskPetLayerProps {
   timerPetCall?: { id: string; nonce: number } | null;
   orbMenuRequest?: { anchor: MenuAvoidRect; nonce: number } | null;
   onOpenTimerOptions?: () => void;
+  onOpenCreatorPacks?: () => void;
   onOrbMenuVisibility?: (visible: boolean) => void;
   /** Optional external toy selection trigger (e.g. `/dev/pet-preview` toolbar). */
   requestedToy?: { kind: ToyKind; itemId?: string | null; nonce: number } | null;
@@ -244,6 +245,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   timerPetCall = null,
   orbMenuRequest = null,
   onOpenTimerOptions,
+  onOpenCreatorPacks,
   onOrbMenuVisibility,
   requestedToy = null,
   preview = null,
@@ -336,7 +338,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   }
   const [menuPetId, setMenuPetId] = React.useState(settings.pets[0].id);
   /** Which page of the menu is showing; an object menu (bed or item) replaces the pages. */
-  const [menuPage, setMenuPage] = React.useState<'main' | 'pet' | 'toys' | 'settings' | 'inventory' | 'shop'>('main');
+  const [menuPage, setMenuPage] = React.useState<'main' | 'pet' | 'add-pet' | 'toys' | 'settings' | 'inventory' | 'shop'>('main');
   const [editingFromInventory, setEditingFromInventory] = React.useState(false);
   const [menuObject, setMenuObject] = React.useState<{ type: 'bed'; kind: BedKind; id?: string } | { type: 'prop'; id: string } | { type: 'toy'; uid?: string } | null>(null);
   const [fineYaw, setFineYaw] = React.useState<{ type: 'bed' | 'prop'; id: string; rotation: number; committed?: boolean } | null>(null);
@@ -510,7 +512,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   React.useEffect(() => {
     if (!orbMenuVisible) return;
     menuRef.current?.querySelector<HTMLElement>(menuPage === 'main'
-      ? '[data-orb-pet-option], [data-orb-enable-pets]' : '[data-ui="pet-back"]')?.focus({ preventScroll: true });
+      ? '[data-orb-add-pet], [data-orb-enable-pets]' : '[data-ui="pet-back"]')?.focus({ preventScroll: true });
   }, [menuPage, menuPos, orbMenuVisible]);
   React.useLayoutEffect(() => {
     if (!menuPos) return;
@@ -1520,7 +1522,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
     event.preventDefault(); event.stopPropagation();
     openPetMenu(menuPetIdRef.current, event.clientX, event.clientY);
   };
-  const addPet = (kind: PetKind) => {
+  const addPet = (kind: PetKind, stayInMenu = false) => {
     const current = settingsRef.current;
     if (current.pets.length >= MAX_DESK_PETS) return;
     const entry = newDeskPetEntry(current.pets, kind);
@@ -1532,7 +1534,10 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
     const x = Math.max(area.x + halfW, Math.min(area.x + area.w - halfW, origin.x + side * 180));
     spawnPositionsRef.current.set(entry.id, { x, y: origin.y });
     updateSettings({ pets: [...current.pets, entry] });
-    setMenuPos(null);
+    if (stayInMenu) {
+      setMenuPetId(entry.id);
+      setMenuPage('pet');
+    } else setMenuPos(null);
   };
 
   const handleToyPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
@@ -1947,7 +1952,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
           data-deskpet-menu="true"
           ref={menuRef}
           role="menu"
-          aria-label={menuObject ? 'Item options' : orbMenu && menuPage === 'main' ? 'Companion menu' : `${petLabel(menuEntry.id)} options`}
+          aria-label={menuObject ? 'Item options' : menuPage === 'add-pet' ? 'Add a pet' : orbMenu && menuPage === 'main' ? 'Companion menu' : `${petLabel(menuEntry.id)} options`}
           className="deskorb-interactive tauri-interactive pointer-events-auto absolute min-w-52 rounded-xl border border-[var(--sk-border)] bg-[var(--sk-surface)] p-1.5 text-xs text-[var(--sk-ink)] shadow-lg"
           style={{
             zIndex: 200000,
@@ -2502,6 +2507,11 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
               </button>
             </div>
             {settings.enabled ? <>
+              <button type="button" role="menuitem" data-orb-add-pet
+                className="mb-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl border border-[var(--sk-accent)] px-2.5 text-left font-semibold text-[var(--sk-accent)] hover:bg-[var(--sk-surface-raised)]"
+                onClick={() => setMenuPage('add-pet')}>
+                <span>Add a pet</span><ChevronRight size={16} aria-hidden="true" />
+              </button>
               <div className="mb-1.5 text-[11px] font-medium text-[var(--sk-ink-soft)]">Choose a pet to edit</div>
               <div className="grid gap-1.5">
                 {settings.pets.map((pet) => <button key={pet.id} type="button" role="menuitem" data-orb-pet-option
@@ -2631,6 +2641,27 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
               } : undefined}
               canUse={(item) => item.group !== 'toy' || (!focusRunning && (!item.id.startsWith('desk-fish-treat') || canUseTreat(settings, menuNowMs)))} />
           </div> : null}
+          {!menuObject && menuPage === 'add-pet' ? <>
+            <MenuBack title="Add a pet" onClick={() => setMenuPage('main')} />
+            <p className="px-2 pb-2 text-[11px] text-[var(--sk-ink-soft)]">
+              {settings.pets.length >= MAX_DESK_PETS
+                ? `All ${MAX_DESK_PETS} spots are full. Remove a pet to add another.`
+                : `${settings.pets.length} of ${MAX_DESK_PETS} spots used. Choose a companion to add.`}
+            </p>
+            <div className="grid gap-1 px-1">
+              {getAvailablePetKinds().map(kind => <button key={kind} type="button" role="menuitem"
+                disabled={settings.pets.length >= MAX_DESK_PETS} onClick={() => addPet(kind, true)}
+                className="flex min-h-10 items-center gap-2 rounded-lg border border-[var(--sk-border)] px-2 text-left hover:bg-[var(--sk-surface-raised)] disabled:opacity-50">
+                <PawPrint size={15} aria-hidden="true" />
+                Add {getPetKind(kind).label}
+              </button>)}
+              {onOpenCreatorPacks ? <button type="button" role="menuitem"
+                className="mt-1 min-h-10 rounded-lg px-2 text-left text-[var(--sk-accent)] hover:bg-[var(--sk-surface-raised)]"
+                onClick={() => { setMenuPos(null); onOpenCreatorPacks(); }}>
+                Import a custom pet…
+              </button> : null}
+            </div>
+          </> : null}
           {!menuObject && menuPage === 'pet' ? <>
             <MenuBack title={petLabel(menuEntry.id)} onClick={() => setMenuPage('main')} />
           <div className="mb-1 border-b border-[var(--sk-border)] pb-1">

@@ -10,8 +10,8 @@ const { version } = require(resolve(root, 'package.json'));
 if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error('The Companion version must use stable x.y.z format.');
 
 const bundleDirectory = resolve(root, 'src-tauri/target/release/bundle/nsis');
-const installerName = `LifeQuest-Companion_${version}_x64-setup.exe`;
-const bundleName = `LifeQuest Companion_${version}_x64-setup.exe`;
+const installerName = `BBits.Companions_${version}_x64-setup.exe`;
+const bundleName = `BBits Companions_${version}_x64-setup.exe`;
 const bundle = resolve(bundleDirectory, bundleName);
 const output = resolve(root, 'release-assets');
 await mkdir(output, { recursive: true });
@@ -24,7 +24,7 @@ if (signed) {
     version,
     platforms: {
       'windows-x86_64': {
-        url: `https://github.com/vivibbits/lifequest-companion/releases/download/v${version}/${installerName}`,
+        url: `https://github.com/vivibbits/bbits-companions-audit/releases/download/v${version}/${installerName}`,
         signature,
       },
     },

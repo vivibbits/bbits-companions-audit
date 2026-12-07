@@ -7,6 +7,7 @@ import { readOrbPosition, writeOrbPosition } from '../lib/desktop/deskOrb';
 import { useSkin, DECK_SKINS } from '../components/atelier/skins';
 import { countdownAt, createCountdown, remainingSeconds, restoreCountdown, toggleCountdown } from '../companion/src/timer';
 import { PublicLibrary, preparePublicAssets } from './library';
+import { useCompanionUpdates } from '../companion/src/updates';
 import { readDeskPetSettings } from '../lib/desktop/pet/settings';
 import { AudioControls, notifyTimer, primeTimerAudio, readTimerAudio } from './timer-audio';
 
@@ -54,6 +55,7 @@ function useOverlayHitAreas() {
 
 function Desktop() {
   const { skin, selectSkin } = useSkin();
+  const updates = useCompanionUpdates();
   const [position, setPosition] = React.useState(readOrbPosition);
   const [viewport, setViewport] = React.useState(() => ({ w: innerWidth, h: innerHeight }));
   const [timer, setTimer] = React.useState(() => restoreCountdown(localStorage.getItem(timerKey)));
@@ -187,6 +189,14 @@ function Desktop() {
         }}
         onResetTimer={() => setTimer(createCountdown(timer.minutes))}
       />
+      {updates.showBadge && !open && !companionMenuOpen && !library
+        ? <div className="public-update-badge tauri-interactive" data-ui="update-notice"
+            style={{ left: Math.max(6, Math.min(viewport.w - 178, x - 88)),
+              top: menuAbove ? Math.max(6, y - SIZE / 2 - 38) : Math.min(viewport.h - 34, y + SIZE / 2 + 5) }}>
+            <button type="button" onClick={() => setLibrary(true)}>Update available · v{updates.latest}</button>
+            <button type="button" aria-label="Dismiss update notice" title="Dismiss" onClick={updates.dismiss}>×</button>
+          </div>
+        : null}
       {open && <form ref={toolsRef} aria-label="Focus timer options" className="public-tools tauri-interactive" data-ui="modal"
         style={{ left: Math.max(8, Math.min(viewport.w - 228, x - 110)),
           top: menuAbove ? 'auto' : y + SIZE / 2,
@@ -210,9 +220,10 @@ function Desktop() {
     <DeskPetLayer orbRect={{ x: x - SIZE / 2, y: y - SIZE / 2, w: SIZE, h: SIZE, open: open || companionMenuOpen }}
       focusRunning={running} timerPetCall={timerPetCall} orbMenuRequest={orbMenuRequest}
       onOrbMenuVisibility={setCompanionMenuOpen}
+      onOpenCreatorPacks={() => setLibrary(true)}
       onOpenTimerOptions={() => { setMinutes(timer.minutes); setOpen(true); }} />
     {audio && <AudioControls close={() => setAudio(false)} callPet={running ? undefined : callPet} />}
-    {library && <PublicLibrary close={() => setLibrary(false)} />}
+    {library && <PublicLibrary close={() => setLibrary(false)} updates={updates} />}
   </>;
 }
 

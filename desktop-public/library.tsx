@@ -1,9 +1,8 @@
 import React from 'react';
 import JSZip from 'jszip';
-import { isTauri } from '@tauri-apps/api/core';
 import { loadCreatorAsset, PACK_LIMIT, readPackFile } from '../companion/src/packs';
 import { readItemCollection, type ItemCollection } from '../companion/src/item-collection';
-import { connectUpdates } from '../companion/src/updates';
+import type { CompanionUpdateState } from '../companion/src/updates';
 import { disposeWorkshopAsset } from '../companion/src/workshop/workshopLoader';
 import { getAvailablePetKinds, isAvailablePetKind, registerCreatorPet, setAvailablePetKinds, PET_KINDS, type PetKind } from '../lib/desktop/pet/petKinds';
 import { getPetItem, PET_ITEM_CATALOG, registerPetItem, type PetItem } from '../lib/desktop/pet/petItems';
@@ -221,12 +220,11 @@ export async function preparePublicAssets(): Promise<void> {
   });
 }
 
-export function PublicLibrary({ close }: { close: () => void }) {
+export function PublicLibrary({ close, updates }: { close: () => void; updates: CompanionUpdateState }) {
   const [message, setMessage] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [exportOpen, setExportOpen] = React.useState(false);
   const [revision, refreshPacks] = React.useReducer(value => value + 1, 0);
-  React.useEffect(() => { if (isTauri()) connectUpdates(); }, []);
   const installBatch = async (file: File) => {
     setBusy(true);
     setMessage('');
@@ -266,11 +264,16 @@ export function PublicLibrary({ close }: { close: () => void }) {
     {message && <p role="status">{message}</p>}
     <button type="button" aria-expanded={exportOpen} onClick={() => setExportOpen(open => !open)}>Export for Full Edition</button>
     {exportOpen && <PublicLoadoutExport revision={revision} readPacks={readImportedPacks} />}
-    <section id="app-updates" hidden>
-      <button id="check-updates" type="button">Check for updates</button>
-      <button id="install-update" type="button" hidden>Install update</button>
-      <button id="view-downloads" type="button" hidden>View downloads</button>
-      <p id="update-status" role="status"></p>
-    </section>
+    {updates.enabled ? <section id="app-updates" aria-label="App updates">
+      <strong>App updates{updates.installed ? ' · v' + updates.installed : ''}</strong>
+      <p id="update-status" role="status">{updates.notice || 'Check for a newer Windows release.'}</p>
+      {updates.latest && updates.canInstall
+        ? <button id="install-update" type="button" disabled={updates.busy} onClick={() => void updates.install()}>Install update</button>
+        : null}
+      <button id="view-downloads" type="button" onClick={() => void updates.openDownloads()}>
+        {updates.latest ? 'Get v' + updates.latest + ' on GitHub' : 'Open downloads on GitHub'}
+      </button>
+      <button id="check-updates" type="button" disabled={updates.busy} onClick={() => void updates.check(true)}>Check for updates</button>
+    </section> : null}
   </section>;
 }

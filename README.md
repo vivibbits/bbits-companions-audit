@@ -31,7 +31,7 @@ I’ll keep fixing bugs, polishing the character models and animations, and addi
 I don’t include third-party characters I don’t have permission to distribute in the public build. You can make your own original model and import it as a Creator Pack on your device. If a model uses someone else’s character or assets, only use it as the rights holder permits, and don’t share it without permission.
 
 ## Install on Windows
-Open the [Windows v0.1.7 release](https://github.com/vivibbits/bbits-companions-audit/releases/tag/v0.1.7) and download the Windows x64 **setup.exe** under **Assets**. The source ZIP is for reviewing the code, not installing the app. The items and companions included with this build do not require a separate download.
+Open the [Windows release](https://github.com/vivibbits/bbits-companions-audit/releases/latest) and download the Windows x64 **setup.exe** under **Assets**. The source ZIP is for reviewing the code, not installing the app. The items and companions included with this build do not require a separate download.
 
 ## If Windows or your antivirus warns you
 This early-access installer is not digitally signed. Windows SmartScreen may warn that it does not recognize the app. A named malware or potentially unwanted app detection is different: stop, leave it blocked, and report the exact warning and release version. Do not turn off security protection or add an exclusion to install this app.

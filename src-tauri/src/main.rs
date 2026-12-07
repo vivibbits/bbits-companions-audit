@@ -47,7 +47,7 @@ fn companion_updates_configured(app: tauri::AppHandle) -> bool {
 #[tauri::command]
 fn open_companion_releases(app: tauri::AppHandle) -> Result<(), String> {
     app.opener()
-        .open_url("https://github.com/vivibbits/lifequest-companion/releases", None::<&str>)
+        .open_url("https://github.com/vivibbits/bbits-companions-audit/releases", None::<&str>)
         .map_err(|error| error.to_string())
 }
 

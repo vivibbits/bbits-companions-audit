@@ -1,4 +1,4 @@
-# Source snapshot scope: v0.1.7
+# Source snapshot scope: v0.1.8
 
 The [Source-Available Audit Terms](LICENSE) apply to BeautyInBits-owned Companion implementation files in desktop-public/, companion/, components/, lib/, src-tauri/src/, and styles/, and their project build configuration, only where the project owner has the rights to grant those terms. Earlier license grants remain unchanged. Third-party dependencies and assets retain their separate terms; this notice does not relicense them. The recorded keyboard sound notices are in public/pets/workshop/sfx/recorded-keycap/SOURCES-CC0.txt. Documentation screenshots, video, branding and game assets are not grants to redistribute or reuse that art.
 

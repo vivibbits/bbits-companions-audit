@@ -1,72 +1,132 @@
-import { invoke } from '@tauri-apps/api/core';
-import { check, type Update } from '@tauri-apps/plugin-updater';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { getVersion } from '@tauri-apps/api/app';
+import { invoke, isTauri } from '@tauri-apps/api/core';
+import { check as checkSignedUpdate, type Update } from '@tauri-apps/plugin-updater';
 
-export function connectUpdates(): void {
-  const panel = document.querySelector<HTMLElement>('#app-updates')!;
-  const checkButton = document.querySelector<HTMLButtonElement>('#check-updates')!;
-  const installButton = document.querySelector<HTMLButtonElement>('#install-update')!;
-  const downloadsButton = document.querySelector<HTMLButtonElement>('#view-downloads')!;
-  const status = document.querySelector<HTMLElement>('#update-status')!;
-  let candidate: Update | null = null;
-  let busy = false;
+export const RELEASES = 'https://github.com/vivibbits/bbits-companions-audit/releases';
+const LATEST_API = 'https://api.github.com/repos/vivibbits/bbits-companions-audit/releases/latest';
+const POLL_INTERVAL = 6 * 60 * 60 * 1000;
 
-  function setBusy(value: boolean): void {
-    busy = value;
-    checkButton.disabled = value;
-    installButton.disabled = value;
-    downloadsButton.disabled = value;
-  }
-
-  async function openDownloads(): Promise<void> {
-    try {
-      await invoke('open_companion_releases');
-      status.textContent = 'Opened the Companion downloads page.';
-    } catch {
-      status.textContent = 'Could not open GitHub. Try again.';
-    }
-  }
-
-  checkButton.onclick = async () => {
-    if (busy) return;
-    setBusy(true);
-    installButton.hidden = true;
-    downloadsButton.hidden = true;
-    status.textContent = 'Checking for updates…';
-    try {
-      await candidate?.close();
-      candidate = null;
-      if (!(await invoke<boolean>('companion_updates_configured'))) {
-        await openDownloads();
-        return;
-      }
-      candidate = await check({ timeout: 15_000 });
-      installButton.hidden = !candidate;
-      status.textContent = candidate
-        ? 'Companion ' + candidate.version + ' is available.'
-        : 'You’re up to date.';
-    } catch {
-      status.textContent = 'Could not check for updates.';
-      downloadsButton.hidden = false;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  downloadsButton.onclick = () => { if (!busy) void openDownloads(); };
-  installButton.onclick = async () => {
-    if (busy || !candidate) return;
-    setBusy(true);
-    status.textContent = 'Downloading update…';
-    try {
-      await candidate.downloadAndInstall(event => {
-        if (event.event === 'Finished') status.textContent = 'Verifying and installing update…';
-      });
-    } catch {
-      status.textContent = 'Could not install the update. Try again or view downloads.';
-      downloadsButton.hidden = false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  panel.hidden = false;
+function stableVersion(value: unknown): number[] | null {
+  if (typeof value !== 'string') return null;
+  const match = /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(value);
+  if (!match) return null;
+  const segments = match.slice(1).map(Number);
+  return segments.every(Number.isSafeInteger) ? segments : null;
 }
+
+export function newerStableVersion(current: string, latest: unknown): string | null {
+  const a = stableVersion(current);
+  const b = stableVersion(latest);
+  if (!a || !b) return null;
+  for (let i = 0; i < 3; i++) if (b[i] !== a[i]) return b[i] > a[i] ? b.join('.') : null;
+  return null;
+}
+
+export function availableRelease(current: string, data: unknown): string | null {
+  if (!data || typeof data !== 'object') return null;
+  const { tag_name, draft, prerelease, assets } = data as Record<string, unknown>;
+  const version = newerStableVersion(current, tag_name);
+  return version && draft === false && prerelease === false && Array.isArray(assets) &&
+    assets.some(asset => typeof asset?.name === 'string' &&
+      /^BBits[ .]Companions_\d+\.\d+\.\d+_x64-setup\.exe$/i.test(asset.name) &&
+      asset.name.includes('_' + version + '_')) ? version : null;
+}
+
+export function useCompanionUpdates() {
+  const enabled = isTauri();
+  const candidate = useRef<Update | null>(null);
+  const acting = useRef(false);
+  const [installed, setInstalled] = useState('');
+  const [latest, setLatest] = useState<string | null>(null);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [canInstall, setCanInstall] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  const check = useCallback(async (manual = false) => {
+    if (!enabled || acting.current) return;
+    acting.current = true;
+    setBusy(true);
+    if (manual) { setNotice('Checking for updates…'); setDismissed(null); }
+    try {
+      const current = await getVersion();
+      setInstalled(current);
+      let next: string | null = null;
+      let feedChecked = false;
+      try {
+        const response = await fetch(LATEST_API, {
+          cache: 'no-store', headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(12000),
+        });
+        if (!response.ok) throw new Error('Release feed unavailable');
+        next = availableRelease(current, await response.json());
+        feedChecked = true;
+      } catch { /* A signed manifest can still be reachable if GitHub's API is rate-limited. */ }
+      const signed = await invoke<boolean>('companion_updates_configured').catch(() => false);
+      if (signed && (next || !feedChecked || manual)) {
+        try {
+          const previous = candidate.current;
+          candidate.current = null;
+          setCanInstall(false);
+          await previous?.close();
+          const update = await checkSignedUpdate({ timeout: 12000 });
+          const version = newerStableVersion(current, update?.version);
+          if (update && version && (!next || next === version)) {
+            candidate.current = update;
+            next = version;
+            setCanInstall(true);
+          } else { await update?.close(); }
+          feedChecked = true;
+        } catch { /* A release may be public before its signed updater assets are attached. */ }
+      }
+      if (feedChecked) {
+        if (!next) {
+          await candidate.current?.close().catch(() => {});
+          candidate.current = null;
+          setCanInstall(false);
+        }
+        setLatest(next);
+        setNotice(next ? 'Version ' + next + ' is available.' : 'You’re up to date.');
+      } else if (manual) setNotice('Could not check for updates. Try again or open GitHub.');
+    } catch {
+      if (manual) setNotice('Could not check for updates. Try again or open GitHub.');
+    } finally { acting.current = false; setBusy(false); }
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const startup = window.setTimeout(() => void check(), 3500);
+    const periodic = window.setInterval(() => void check(), POLL_INTERVAL);
+    return () => { clearTimeout(startup); clearInterval(periodic); void candidate.current?.close().catch(() => {}); };
+  }, [check, enabled]);
+
+  const openDownloads = async () => {
+    try { await invoke('open_companion_releases'); }
+    catch { setNotice('Could not open GitHub. Try again.'); }
+  };
+  const install = async () => {
+    const update = candidate.current;
+    if (acting.current || !update) return;
+    acting.current = true;
+    setBusy(true);
+    setNotice('Downloading the signed update…');
+    let received = 0;
+    let total: number | undefined;
+    try {
+      await update.downloadAndInstall(event => {
+        if (event.event === 'Started') total = event.data.contentLength;
+        if (event.event === 'Progress') {
+          received += event.data.chunkLength;
+          if (total) setNotice('Downloading update… ' + Math.min(100, Math.floor(100 * received / total)) + '%');
+        }
+        if (event.event === 'Finished') setNotice('Verifying and installing the update…');
+      });
+    } catch { setNotice('Could not install safely. Try again or open GitHub.'); }
+    finally { acting.current = false; setBusy(false); }
+  };
+
+  return { enabled, installed, latest, showBadge: Boolean(latest && dismissed !== latest), canInstall, busy, notice,
+    check, openDownloads, install, dismiss: () => setDismissed(latest) };
+}
+
+export type CompanionUpdateState = ReturnType<typeof useCompanionUpdates>;

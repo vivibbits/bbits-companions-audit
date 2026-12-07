@@ -28,3 +28,10 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; back
   background: var(--sk-button-accent);
   border-color: var(--sk-button-accent);
 }
+
+/* A small opt-in update action beside the Orb, rather than a modal over the desktop. */
+.public-update-badge{position:absolute;z-index:40;display:flex;max-width:calc(100vw - 12px);gap:.25rem;pointer-events:auto}
+.public-update-badge button{background:var(--sk-surface);color:var(--sk-ink);border:1px solid var(--sk-border);border-radius:.65rem;padding:.34rem .55rem;font-size:.73rem;font-weight:650;white-space:nowrap}
+.public-update-badge button:focus-visible{outline:2px solid var(--sk-accent);outline-offset:1px}
+#app-updates{margin-top:.55rem;padding-top:.55rem;border-top:1px solid var(--sk-border)}
+#update-status{min-height:1.25em;margin:.35rem 0}
