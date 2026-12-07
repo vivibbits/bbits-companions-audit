@@ -11,6 +11,8 @@ Meet Little Vivi, a tiny 3D cat companion who keeps you company while you work. 
 
 [Watch the original on YouTube with sound](https://youtu.be/ZW3qXFBP17c) · [Download the original sample clip (MP4)](media/BBits-Companions-Gameplay.mp4)
 
+**New here?** [Open the illustrated Windows guide](guide/README.md) to add pets, import a custom pet, decorate your desktop, and use the focus timer.
+
 ## What you can do
 - See Little Vivi wander, play, and nap right on your desktop. Other companions are included too.
 - Place toys and beds around your screen. Try Ash Bed for a nap.
