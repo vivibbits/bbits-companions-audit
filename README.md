@@ -5,7 +5,11 @@ A little company for your desktop. Keep animated companions nearby, make them a 
 
 ![BBits Companions with Ash Bed in a clean desktop preview](media/01-companion-and-ash-bed.png)
 
-[Watch the gameplay clip](media/BBits-Companions-Gameplay.mp4) · Captured from the Windows release preview on a sample desktop.
+### See it in action
+
+[![Watch BBits Companions v0.1.7 gameplay on YouTube](https://i.ytimg.com/vi/ZW3qXFBP17c/hqdefault.jpg)](https://youtu.be/ZW3qXFBP17c)
+
+[Watch the v0.1.7 gameplay demo on YouTube](https://youtu.be/ZW3qXFBP17c) · [Download the original sample clip (MP4)](media/BBits-Companions-Gameplay.mp4)
 
 ## What you can do
 - Meet Little Vivi, Vivi, Jingjing, and Gugugaga.
