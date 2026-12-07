@@ -1,0 +1,22 @@
+# BBits Companions Source-Available Audit Terms
+
+**Version 1.0.** The licensor is the BBits Companions project owner, publishing as BeautyInBits. A release-specific license notice identifies the files covered by this grant. No app source is covered until it is expressly listed in such a notice.
+
+### 1. What these terms cover
+These terms apply only to the BBits Companions source code and accompanying files expressly marked as covered in the release’s license notice, and only to rights the named rights holder can license. They do not change any earlier MIT grants or the licenses for third-party material. Where material is separately licensed, that license governs your use of it.
+
+### 2. What you may do
+The rights holder grants you a worldwide, royalty-free, nonexclusive license to download and keep copies of the covered source, inspect it, build it, run those builds in an environment you control, and make local changes needed for testing. These permissions are for reviewing how BBits Companions works, investigating security or privacy concerns, or checking whether an official installer corresponds to its stated source. Employees and independent reviewers may do this as part of their work, including paid audits. Keep the existing notices in your copies.
+
+### 3. What these terms do not grant
+Except as allowed by a separate license, applicable law, or the hosting platform’s terms, you may not redistribute the covered files, your modified copies, or binaries built from them. These terms do not authorize repackaging, selling, or offering the covered material as a product or service, or incorporating it into another product. They grant no right to use the BBits Companions, BeautyInBits, or LifeQuest names or logos to brand another product or imply endorsement. They do not restrict independent development that does not use covered material or require permission from the rights holder.
+
+### 4. Reporting findings
+You may publish good-faith audit findings, including hashes, test results, redacted logs, and short source excerpts reasonably necessary to explain what you found. You do not need permission to publish findings, including criticism or unfavorable results. This does not authorize testing someone else’s systems without consent or publishing secrets or personal information.
+
+### 5. The installer is separate
+The official Lite download and any Full Edition builds have separate end-user terms. These audit terms neither limit those terms nor authorize everyday use or redistribution of a build you compile from the covered source. Access to the source is not a guarantee that an installer is safe, matches that source, or will build identically on another machine.
+
+### 6. Warranty and legal rights
+To the extent permitted by law, the covered material is provided as is, without warranty. Nothing in these terms limits rights or exceptions that cannot be waived under applicable law. Rights not expressly granted are reserved.
+
