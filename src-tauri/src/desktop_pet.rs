@@ -1031,3 +1031,40 @@ mod tests {
         assert!(windows_payload_changed(Some(&two), &reordered));
     }
 }
+
+#[cfg(target_os = "windows")]
+pub(crate) fn taskbar_blocks_cursor(x: f64, y: f64) -> bool {
+    use windows_sys::Win32::{
+        Foundation::{POINT, RECT},
+        Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONULL},
+        UI::WindowsAndMessaging::{FindWindowExW, GetWindowRect, IsWindowVisible},
+    };
+    let point = POINT { x: x.floor() as i32, y: y.floor() as i32 };
+    let contains = |r: &RECT| point.x >= r.left && point.x < r.right && point.y >= r.top && point.y < r.bottom;
+    unsafe {
+        let monitor = MonitorFromPoint(point, MONITOR_DEFAULTTONULL);
+        if monitor.is_null() { return true; }
+        let mut info: MONITORINFO = std::mem::zeroed();
+        info.cbSize = std::mem::size_of::<MONITORINFO>() as u32;
+        if GetMonitorInfoW(monitor, &mut info) != 0 && !contains(&info.rcWork) { return true; }
+        // Auto-hide may leave rcWork equal to the entire monitor. Check the
+        // shell surfaces as well, including a revealed secondary taskbar.
+        for class in ["Shell_TrayWnd", "Shell_SecondaryTrayWnd"] {
+            let name: Vec<u16> = class.encode_utf16().chain(std::iter::once(0)).collect();
+            let mut previous = std::ptr::null_mut();
+            loop {
+                let bar = FindWindowExW(std::ptr::null_mut(), previous, name.as_ptr(), std::ptr::null());
+                if bar.is_null() || bar == previous { break; }
+                previous = bar;
+                let mut rect: RECT = std::mem::zeroed();
+                if IsWindowVisible(bar) != 0 && GetWindowRect(bar, &mut rect) != 0 && contains(&rect) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub(crate) fn taskbar_blocks_cursor(_x: f64, _y: f64) -> bool { false }

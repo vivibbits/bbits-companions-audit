@@ -17,10 +17,15 @@ export interface MenuAvoidRect {
 const MARGIN = 8;
 const AVOID_GAP = 12;
 
+function menuHeight(areaHeight: number, compact = false) {
+  const usable = Math.max(0, areaHeight - MARGIN * 2);
+  return compact ? Math.min(usable, 520, Math.floor(areaHeight * 0.78)) : usable;
+}
+
 /** Keep a freely positioned menu in the work area under the drag handle. */
 export function fitMovedMenu(
   position: { left: number; top: number },
-  size: { w: number; h: number },
+  size: { w: number; h: number; compact?: boolean },
   workAreas: readonly WorkAreaRect[],
   viewport: { w: number; h: number },
   pointer = { x: position.left + Math.min(size.w / 2, 80), y: position.top + 16 },
@@ -32,10 +37,11 @@ export function fitMovedMenu(
   const x2 = Math.min(viewport.w, screen.x + screen.w), y2 = Math.min(viewport.h, screen.y + screen.h);
   const area = x2 > x1 && y2 > y1 ? { x1, y1, x2, y2 } : { x1: 0, y1: 0, x2: viewport.w, y2: viewport.h };
   const w = Math.min(size.w, Math.max(0, area.x2 - area.x1 - MARGIN * 2));
-  const h = Math.min(size.h, Math.max(0, area.y2 - area.y1 - MARGIN * 2));
+  const cap = menuHeight(area.y2 - area.y1, size.compact);
+  const h = Math.min(size.h, cap);
   const left = Math.round(Math.max(area.x1 + MARGIN, Math.min(position.left, area.x2 - w - MARGIN)));
   const top = Math.round(Math.max(area.y1 + MARGIN, Math.min(position.top, area.y2 - h - MARGIN)));
-  return { left, top, maxHeight: Math.max(0, Math.floor(area.y2 - top - MARGIN)) };
+  return { left, top, maxHeight: Math.min(cap, Math.max(0, Math.floor(area.y2 - top - MARGIN))) };
 }
 
 /**
@@ -47,7 +53,7 @@ export function fitMovedMenu(
  */
 export function fitMenuToScreen(
   anchor: { x: number; y: number },
-  size: { w: number; h: number },
+  size: { w: number; h: number; compact?: boolean },
   workAreas: readonly WorkAreaRect[],
   viewport: { w: number; h: number },
   avoidRect?: MenuAvoidRect | null,
@@ -62,7 +68,7 @@ export function fitMenuToScreen(
   const x1 = Math.max(screen.x, 0), y1 = Math.max(screen.y, 0);
   const x2 = Math.min(screen.x + screen.w, viewport.w), y2 = Math.min(screen.y + screen.h, viewport.h);
   const area: WorkAreaRect = x2 - x1 > 0 && y2 - y1 > 0 ? { x: x1, y: y1, w: x2 - x1, h: y2 - y1 } : screen;
-  const maxHeight = Math.max(80, area.h - MARGIN * 2);
+  const maxHeight = size.compact ? menuHeight(area.h, true) : Math.max(80, menuHeight(area.h));
   const h = Math.min(size.h, maxHeight);
   const w = Math.min(size.w, area.w - MARGIN * 2);
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, Math.max(lo, hi)));

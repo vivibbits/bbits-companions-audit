@@ -460,10 +460,13 @@ export async function hydrateDesktopAudioState(): Promise<DesktopAudioState> {
   }
 
   const settings = readDesktopAudioSettings();
-  const selectedId = musicTracks.some((track) => track.id === settings.musicCurrentTrackId)
+  const playingId = musicAudio && !musicAudio.paused && !musicAudio.ended ? musicTrackId : null;
+  const liveId = playingId && musicTracks.some((track) => track.id === playingId) ? playingId : null;
+  const selectedId = liveId ?? (musicTracks.some((track) => track.id === settings.musicCurrentTrackId)
     ? settings.musicCurrentTrackId
-    : musicTracks[0]?.id ?? null;
-  setMusicState(musicTracks, selectedId, false);
+    : musicTracks[0]?.id ?? null);
+  // Refreshing a menu reads metadata; it must not turn an actively playing radio into a paused one.
+  setMusicState(musicTracks, selectedId, Boolean(liveId));
   const selected = musicTracks.find((track) => track.id === selectedId);
   audioState = {
     ...audioState,
@@ -481,6 +484,46 @@ export async function hydrateDesktopAudioState(): Promise<DesktopAudioState> {
 
 export function getDesktopAudioState(): DesktopAudioState {
   return { ...audioState, musicTracks: audioState.musicTracks.map((track) => ({ ...track })) };
+}
+
+/** Observe only the playing track. The element keeps its normal output path. */
+export function createBackgroundMusicMeter() {
+  const audio = musicAudio as (HTMLAudioElement & { captureStream?: () => MediaStream }) | null;
+  if (!audio || audio.paused || !audio.captureStream) return null;
+  const context = getAudioContext();
+  if (!context) return null;
+  const stream = audio.captureStream();
+  if (!stream.getAudioTracks().length) {
+    stream.getTracks().forEach(track => track.stop());
+    return null;
+  }
+  const input = context.createMediaStreamSource(stream);
+  const analyser = context.createAnalyser();
+  analyser.fftSize = 1024;
+  analyser.smoothingTimeConstant = 0.2;
+  input.connect(analyser);
+  if (context.state === "suspended") void context.resume().catch(() => undefined);
+  const bins = new Float32Array(analyser.frequencyBinCount);
+  const hz = context.sampleRate / analyser.fftSize;
+  const band = (low: number, high: number, gain: number) => {
+    let peak = -Infinity;
+    for (let i = Math.ceil(low / hz); i < Math.min(bins.length, Math.ceil(high / hz)); i++) {
+      peak = Math.max(peak, bins[i]);
+    }
+    return Math.round(255 * Math.min(1, Math.sqrt(Math.max(0, 10 ** (peak / 20) - 0.00005)) * gain));
+  };
+  return {
+    current: () => audio === musicAudio && !audio.paused && !audio.ended,
+    sample: () => {
+      analyser.getFloatFrequencyData(bins);
+      return { bass: band(35, 210, 7), treble: band(1800, 8500, 18) };
+    },
+    close: () => {
+      input.disconnect();
+      analyser.disconnect();
+      stream.getTracks().forEach(track => track.stop());
+    },
+  };
 }
 
 function releaseMusicAudio(): void {
@@ -568,6 +611,7 @@ export async function playBackgroundMusic(trackId?: string): Promise<boolean> {
   audio.loop = false;
   try {
     await audio.play();
+    if (audio !== musicAudio || audio.paused || audio.ended) return false;
     setMusicState(tracks, track.id, true);
     updateDesktopAudioSettings({ musicCurrentTrackId: track.id, musicName: track.name });
     notify();

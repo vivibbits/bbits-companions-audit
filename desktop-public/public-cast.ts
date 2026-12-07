@@ -21,8 +21,9 @@ const acting: Partial<Record<typeof originalCast[number][0], Pick<CreatorPetVisu
 };
 
 /** Official desktop actors. Little Vivi stays the default; models load only when selected. */
-export function registerPublicCast(): void {
+export function registerPublicCast(selected?: readonly string[]): void {
   for (const [id, label, desktopFit] of originalCast) {
+    if (selected && !selected.includes(id)) continue;
     const kind: CreatorPetKind = `creator-lifequest-${id}`;
     const actions: CreatorPetVisual['actions'] = { idle: 'idle', walk: 'walk' };
     registerCreatorPet(kind, {

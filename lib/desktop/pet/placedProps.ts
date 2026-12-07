@@ -1,6 +1,6 @@
 import { modelBox, placementOrientation, type PlacementPoint } from './placementOrientation';
 import { BED_PX_PER_METRE, BED_SNAPSHOT_PPM, projectBedPoint, settleBedOnFloor, type BedModelSpec, type PetBedInput } from './beds';
-import { getItemManifest, getItemPetSurface, getItemSurface, getPetItem, isBoxPropId, itemFitsOnSurface, type PropBehaviour } from './petItems';
+import { getItemManifest, getItemPetSurface, getItemSurface, getPetItem, isBoxPropId, isBoomboxPropId, stackFootprintHalfW, stackSupportRoom, type PropBehaviour } from './petItems';
 import { clampDeskPetScale, clampObjectSize, getDevItemSizeDefault, getPetItemSpawnSize, type PlacedProp } from './settings';
 import { monitorAt, nearestWorkArea, normalizedWorkAreas, type Surface, type WorkAreaRect } from './perch';
 
@@ -11,6 +11,8 @@ const BOX_RIM_HEIGHT = 0.76;
 const BOX_BODY_HALF_WIDTH = 0.55;
 const BOX_BODY_HALF_DEPTH = 0.475;
 const propExtras = (p: PlacedProp) => ({
+  ...(p.locked ? { locked: true } : {}),
+  ...(p.hovering && isBoomboxPropId(p.id) ? { hovering: true } : {}),
   ...(p.size !== undefined ? { size: p.size } : {}),
   ...(p.capColor ? { capColor: p.capColor } : {}),
   ...(p.switchColor ? { switchColor: p.switchColor } : {}),
@@ -32,6 +34,7 @@ const propExtras = (p: PlacedProp) => ({
 export interface PetPropInput extends PetBedInput {
   behaviour: PropBehaviour;
   weight: number;
+  locked?: boolean;
   boxClosed?: boolean;
   boxLidY?: number;
   /** Stacked items only: the support's id. `x` is then the item's live centre and `y` the floor line under the support. */
@@ -140,7 +143,32 @@ export function getPropDimensions(id: string, scale: number, size?: number, rota
     seatShiftX: feet.sx * k,
     feetAboveFloor: (crop.floorSy - feet.sy) * k - 16 * catS };
 }
+function settleHoveringProp(p: PlacedProp, areas: readonly WorkAreaRect[], scale: number): PlacedProp {
+  const list = normalizedWorkAreas(areas);
+  const wa = monitorAt(p.x, p.y - 1, list) ?? nearestWorkArea(p.x, p.y, list);
+  const d = getPropDimensions(p.id, scale, p.size, p.rotation, p.rotationX, p.rotationZ);
+  const left = d.left + d.hitLeft;
+  const top = d.top + d.hitTop + (p.screenOffsetY ?? 0);
+  const inside = (v: number, lo: number, hi: number) => hi < lo ? Math.round((lo + hi) / 2) :
+    Math.round(Math.min(hi, Math.max(lo, v)));
+  return { id: p.id, x: inside(p.x, wa.x + 4 - left, wa.x + wa.w - 4 - left - d.hitW),
+    y: inside(p.y, wa.y + 4 - top, wa.y + wa.h - 4 - top - d.hitH), ...propExtras(p) };
+}
+
+export function setPropHovering(props: readonly PlacedProp[], id: string, enabled: boolean, areas: readonly WorkAreaRect[], scale: number): PlacedProp[] {
+  const item = props.find(p => p.id === id);
+  if (!item || !isBoomboxPropId(id) || !canMovePlacedProp(props, id) || !!item.hovering === enabled) return [...props];
+  const at = layoutProps(props, scale).get(id)!;
+  const { on: _on, dx: _dx, hovering: _hover, ...free } = item;
+  const next = enabled ? settleHoveringProp({ ...free, hovering: true, x: at.x, y: at.baseY - (item.screenOffsetY ?? 0) }, areas, scale) :
+    settlePropOnFloor({ ...free, x: at.x, y: at.baseY }, areas, scale);
+  const without = enabled ? removeProp(props, id, areas, scale) : props.filter(p => p.id !== id);
+  const remaining = new Map(without.map(p => [p.id, p]));
+  return props.map(p => p.id === id ? next : remaining.get(p.id) ?? p);
+}
+
 export function settlePropOnFloor(p: PlacedProp, areas: readonly WorkAreaRect[], scale: number): PlacedProp {
+  if (p.hovering && isBoomboxPropId(p.id)) return settleHoveringProp(p, areas, scale);
   const pos = settleBedOnFloor(p.x, p.y, areas, getPropDimensions(p.id, scale, p.size, p.rotation,p.rotationX,p.rotationZ) as unknown as Parameters<typeof settleBedOnFloor>[3]);
   return { id: p.id, x: Math.round(pos.x), y: Math.round(pos.y), ...propExtras(p) };
 }
@@ -160,7 +188,7 @@ export function placeNewProp(id: string, x: number, y: number, facing: -1 | 1, a
 export function toPetPropInputs(props: readonly PlacedProp[], scale: number): PetPropInput[] {
   const stacking = props.some((p) => p.on);
   const layout = stacking ? layoutProps(props, scale) : null;
-  return props.map((p) => {
+  return props.filter(p => !p.hovering).map((p) => {
     const item = getPetItem(p.id)!;
     const d = getPropDimensions(p.id, scale, p.size, p.rotation,p.rotationX,p.rotationZ);
     const at = layout?.get(p.id);
@@ -169,6 +197,7 @@ export function toPetPropInputs(props: readonly PlacedProp[], scale: number): Pe
     const baseY = (at?.baseY ?? y + (p.screenOffsetY ?? 0)) + (p.poseY ?? 0);
     const out: PetPropInput = { id: p.id, x, y, behaviour: item.behaviour as PropBehaviour, weight: item.weight ?? 1,
       ...(p.boxClosed ? { boxClosed: true } : {}),
+      ...(p.locked ? { locked: true } : {}),
       halfW: d.halfW, innerHalfW: d.innerHalfW, feetY: (at?.on ? y + (p.poseY ?? 0) : baseY) - d.feetAboveFloor };
     if (at?.on) { out.on = at.on; out.baseY = baseY; }
     else if (p.screenOffsetY || p.poseY) out.baseY = baseY;
@@ -193,7 +222,7 @@ export function toPetPropInputs(props: readonly PlacedProp[], scale: number): Pe
     if (surface && !p.on) {
       out.surfaceHalfW = surface.halfWidth * BED_PX_PER_METRE * effScale(scale, p.size);
       out.topItems = props.filter((q) => q.on === p.id && layout?.get(q.id)?.on === p.id).map((q) => {
-        const half = (getPetItem(q.id)?.footprint ?? 0) / 2 * BED_PX_PER_METRE * effScale(scale, q.size);
+        const half = stackFootprintHalfW(q) * BED_PX_PER_METRE * clampDeskPetScale(scale);
         const qx = layout!.get(q.id)!.x;
         return { id: q.id, x1: qx - half, x2: qx + half };
       });
@@ -237,8 +266,10 @@ export function stackedBaseOffset(supportId: string, itemId: string | null, scal
   if (!surface) return 0;
   const k = BED_PX_PER_METRE * effScale(scale, supportSize) / BED_SNAPSHOT_PPM;
   // The item's image stands on its front-bottom edge (z = its max z), placed on the support's top centre line.
-  const z = itemId ? propPlan(itemId, itemRotation).near * (clampObjectSize(itemSize) / clampObjectSize(supportSize)) : 0;
-  const top = projectBedPoint(propModelSpec(supportId), 0, surface.topY, z, BED_SNAPSHOT_PPM).sy;
+  const yaw = supportRotation * Math.PI / 180;
+  const center = surface.centerX ?? 0;
+  const z = -center * Math.sin(yaw) + (itemId ? propPlan(itemId, itemRotation).near * (clampObjectSize(itemSize) / clampObjectSize(supportSize)) : 0);
+  const top = projectBedPoint(propModelSpec(supportId), center * Math.cos(yaw), surface.topY, z, BED_SNAPSHOT_PPM).sy;
   return (top - propSnapshotCrop(supportId, supportRotation).floorSy) * k;
 }
 
@@ -251,17 +282,23 @@ export function layoutProps(props: readonly PlacedProp[], scale: number): Map<st
     const support = props.find((q) => q.id === p.on && !q.on);
     if (!support) { out.set(p.id, { x: p.x, baseY: p.y + (p.screenOffsetY ?? 0), floorY: p.y }); continue; }
     const supportS = effScale(scale, support.size);
-    out.set(p.id, { x: support.x + (p.dx ?? 0) * supportS, baseY: support.y + (support.screenOffsetY ?? 0) + (p.screenOffsetY ?? 0) + stackedBaseOffset(support.id, p.id, scale, support.size, p.size, support.rotation, p.rotation), floorY: support.y, on: support.id });
+    out.set(p.id, { x: (propSurfaceRect(support, scale)?.center ?? support.x) + (p.dx ?? 0) * supportS, baseY: support.y + (support.screenOffsetY ?? 0) + (p.screenOffsetY ?? 0) + stackedBaseOffset(support.id, p.id, scale, support.size, p.size, support.rotation, p.rotation), floorY: support.y, on: support.id });
   }
   return out;
 }
 
 /** The flat top of a placed support in screen px (centre line, z = 0), or null. */
-export function propSurfaceRect(support: PlacedProp, scale: number): { id: string; x1: number; x2: number; y: number } | null {
+export function propSurfaceRect(support: PlacedProp, scale: number): { id: string; x1: number; x2: number; center: number; y: number } | null {
   const surface = getItemSurface(support.id);
-  if (!surface || support.on) return null;
-  const half = surface.halfWidth * BED_PX_PER_METRE * effScale(scale, support.size);
-  return { id: support.id, x1: support.x - half, x2: support.x + half, y: support.y + (support.screenOffsetY ?? 0) + stackedBaseOffset(support.id, null, scale, support.size, undefined, support.rotation) };
+  if (!surface || support.on || support.hovering) return null;
+  const theta = (support.rotation ?? 0) * Math.PI / 180;
+  const c = Math.abs(Math.cos(theta));
+  const s = Math.abs(Math.sin(theta));
+  const k = BED_PX_PER_METRE * effScale(scale, support.size);
+  const half = (surface.halfDepth === undefined ? surface.halfWidth :
+    Math.min(c < 1e-8 ? Infinity : surface.halfWidth / c, s < 1e-8 ? Infinity : surface.halfDepth / s)) * k;
+  const center = support.x + (surface.centerX ?? 0) * Math.cos(theta) * k;
+  return { id: support.id, x1: center - half, x2: center + half, center, y: support.y + (support.screenOffsetY ?? 0) + stackedBaseOffset(support.id, null, scale, support.size, undefined, support.rotation) };
 }
 
 /** Placed supports as landing surfaces for toys (`perch.ts` kind 'prop'). Empty when nothing is placed. */
@@ -287,30 +324,45 @@ export function findStackTarget(
 ): { on: string; dx: number } | null {
   const s = clampDeskPetScale(scale);
   if (!getPetItem(id)?.stackable || props.some((q) => q.on === id)) return null;
-  const itemSize = props.find((q) => q.id === id)?.size;
-  const half = (getPetItem(id)!.footprint ?? 0) / 2 * BED_PX_PER_METRE * effScale(s, itemSize);
+  const item = props.find((q) => q.id === id) ?? { id };
+  if ('locked' in item && item.locked || 'hovering' in item && item.hovering) return null;
+  const half = stackFootprintHalfW(item) * BED_PX_PER_METRE * s;
   let best: { on: string; dx: number; dist: number } | null = null;
   for (const support of props) {
-    if (support.id === id || support.on || !itemFitsOnSurface(id, support.id) || blocked(support.id)) continue;
+    if (support.id === id || support.on || support.hovering || blocked(support.id)) continue;
+    const roomInM = stackSupportRoom(item, support);
+    if (roomInM === null) continue;
     const r = propSurfaceRect(support, s)!;
     const supportS = effScale(s, support.size);
     if (Math.abs(y - r.y) > STACK_DROP_BAND_PX * s || x < r.x1 || x > r.x2) continue;
-    const room = (r.x2 - r.x1) / 2 - half;
+    const room = Math.floor(Math.max(0, roomInM * BED_PX_PER_METRE) + 1e-8);
     const taken = props.filter((q) => q.on === support.id && q.id !== id).map((q) => {
-      const qh = (getPetItem(q.id)?.footprint ?? 0) / 2 * BED_PX_PER_METRE * effScale(s, q.size);
-      const qx = (q.dx ?? 0) * supportS;
-      return [qx - qh - half, qx + qh + half] as const;
+      const combined = (stackFootprintHalfW(q) * BED_PX_PER_METRE * s + half) / supportS;
+      const qx = q.dx ?? 0;
+      return [qx - combined, qx + combined] as const;
     });
     // Nearest free centre offset to the release point within the top, clear of items already there.
-    const want = Math.min(room, Math.max(-room, x - support.x));
-    const free = [want, ...taken.flatMap(([a, b]) => [a, b])]
+    const want = Math.min(room, Math.max(-room, Math.round((x - r.center) / supportS)));
+    const free = [want, ...taken.flatMap(([a, b]) => [Math.floor(a), Math.ceil(b)])]
       .filter((c) => c >= -room - 1e-6 && c <= room + 1e-6 && taken.every(([a, b]) => c <= a + 1e-6 || c >= b - 1e-6))
       .sort((a, b) => Math.abs(a - want) - Math.abs(b - want))[0];
     if (free === undefined) continue;
     const dist = Math.abs(y - r.y);
-    if (!best || dist < best.dist) best = { on: support.id, dx: Math.round(free / supportS), dist };
+    if (!best || dist < best.dist) best = { on: support.id, dx: free, dist };
   }
   return best ? { on: best.on, dx: best.dx } : null;
+}
+
+/** Detects a table/chair under a drag that cannot support this orientation or scale. */
+export function tooSmallStackTarget(props: readonly PlacedProp[], id: string, x: number, y: number, scale: number): string | null {
+  const item = props.find(p => p.id === id);
+  if (!item || item.hovering || !getPetItem(id)?.stackable) return null;
+  return props.find(support => {
+    if (support.id === id) return false;
+    const rect = propSurfaceRect(support, scale);
+    return !!rect && x >= rect.x1 && x <= rect.x2 && Math.abs(y - rect.y) <= STACK_DROP_BAND_PX * clampDeskPetScale(scale)
+      && stackSupportRoom(item, support) === null;
+  })?.id ?? null;
 }
 
 /** Writes a stacked item's live x/y (support x + dx * scale * supportSize, support floor line) so it lands right below if ever unstacked. */
@@ -370,18 +422,48 @@ export function removeProp(props: readonly PlacedProp[], id: string, areas: read
   });
 }
 
+/** A pin protects an item and prevents moving a support out from under a pinned child. */
+export function canMovePlacedProp(props: readonly PlacedProp[], id: string): boolean {
+  return !props.some(p => p.locked && (p.id === id || p.on === id));
+}
+
+/** Small owner-directed slide that never tips, crosses a neighbour, or leaves the top. */
+export function nudgeStackedProp(props: readonly PlacedProp[], id: string, dir: -1 | 1, scale: number): PlacedProp[] | null {
+  const item = props.find(p => p.id === id);
+  const support = item?.on ? props.find(p => p.id === item.on && !p.on) : undefined;
+  if (!item || !support || !canMovePlacedProp(props, id)) return null;
+  const room = stackSupportRoom(item, support);
+  if (room === null) return null;
+  const supportSize = clampObjectSize(support.size);
+  const oldDx = item.dx ?? 0;
+  const maxOffset = Math.floor(room * BED_PX_PER_METRE + 1e-8);
+  const nextDx = Math.max(-maxOffset, Math.min(maxOffset, oldDx + dir * Math.max(1, Math.min(8, Math.round(5 / supportSize)))));
+  if (Math.abs(nextDx - oldDx) < 2) return null;
+  if (props.some(p => {
+    if (p.id === id || p.on !== support.id) return false;
+    const pad = (stackFootprintHalfW(item) + stackFootprintHalfW(p)) * BED_PX_PER_METRE / supportSize;
+    return (p.dx ?? 0) > Math.min(oldDx, nextDx) - pad + 1e-6 && (p.dx ?? 0) < Math.max(oldDx, nextDx) + pad - 1e-6;
+  })) return null;
+  return syncStacked(props.map(p => p.id === id ? { ...p, dx: nextDx } : p), scale);
+}
+
 /** A pet knocked a stacked item off: it lands on the floor on the far side (`dir`) and stays a floor item. */
 export function knockOffProp(props: readonly PlacedProp[], id: string, dir: -1 | 1, areas: readonly WorkAreaRect[], scale: number): PlacedProp[] {
   const item = props.find((p) => p.id === id);
   const support = item?.on ? props.find((p) => p.id === item.on) : undefined;
-  if (!item || !support) return [...props];
-  return props.map((p) => p.id === id ? besideSupport(support, p, dir, areas, scale) : p);
+  if (!item || item.locked || !support) return [...props];
+  const candidate = besideSupport(support, item, dir, areas, scale);
+  const half = getPropDimensions(id, scale, item.size, item.rotation, item.rotationX, item.rotationZ).halfW;
+  const room = props.every((p) => p.id === id || p.on || Math.abs(candidate.y - p.y) > 1 ||
+    Math.abs(candidate.x - p.x) >= half + getPropDimensions(p.id, scale, p.size, p.rotation, p.rotationX, p.rotationZ).halfW);
+  return room ? props.map((p) => p.id === id ? candidate : p) : [...props];
 }
 
 /** Every placed item is on the floor of a screen or on a placed, unstacked surface (sim / test invariant). */
 export function propsAreGrounded(props: readonly PlacedProp[], areas: readonly WorkAreaRect[]): boolean {
   const norm = normalizedWorkAreas(areas);
   return props.every((p) => {
+    if (p.hovering && isBoomboxPropId(p.id)) return !p.on && Number.isFinite(p.x) && Number.isFinite(p.y);
     if (p.on) return props.some((q) => q.id === p.on && !q.on && !!getItemSurface(q.id));
     const wa = monitorAt(p.x, p.y - 1, norm) ?? nearestWorkArea(p.x, p.y, norm);
     return Math.abs(p.y - (wa.y + wa.h)) <= 1;

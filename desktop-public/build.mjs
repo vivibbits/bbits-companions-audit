@@ -47,6 +47,9 @@ if ((!itemProfile || itemProfile.items.some(item => item.id === 'workshop-giant_
 const themeFile = 'components/atelier/skins.ts';
 const itemFile = 'lib/desktop/pet/petItems.ts';
 const sourceOverrides = new Map();
+const selectionFile = 'desktop-public/public-character-selection.json';
+const characters = profile ?? JSON.parse(await readFile(join(root, selectionFile), 'utf8'));
+sourceOverrides.set(selectionFile, JSON.stringify({ characterIds: characters.characterIds, defaultCharacterId: characters.defaultCharacterId }));
 if (profile) {
   sourceOverrides.set(themeFile, await prepareThemeSource(root, themeFile, profile));
   sourceOverrides.set(itemFile, itemProfile.source);
@@ -76,10 +79,10 @@ const bundle = await build({
   plugins: [{
     name: 'public-desktop-boundary',
     setup(context) {
-      context.onLoad({ filter: /(?:petItems|skins)\.ts$/ }, args => {
+      context.onLoad({ filter: /(?:petItems\.ts|skins\.ts|public-character-selection\.json)$/ }, args => {
         const path = normalize(relative(root, args.path));
         const contents = sourceOverrides.get(path);
-        if (contents !== undefined) return { contents, loader: 'ts', resolveDir: dirname(args.path) };
+        if (contents !== undefined) return { contents, loader: path.endsWith('.json') ? 'json' : 'ts', resolveDir: dirname(args.path) };
       });
       context.onResolve({ filter: /(?:^|\/)sharedMusic$/ }, args => {
         if (normalize(args.importer).endsWith('/components/desk-pet/DeskPetLayer.tsx')) return { path: join(root, 'desktop-public/desktop-music.ts') };
@@ -141,7 +144,7 @@ if (itemProfile) {
 }
 for (const asset of keycapAssets) art.add(asset);
 const castAssets = JSON.parse(await readFile(join(root, 'desktop-public/public-cast-assets.json'), 'utf8'));
-for (const name of ['vivi', 'jingjing', 'gugugaga']) {
+for (const name of ['vivi', 'jingjing', 'gugugaga'].filter(id => characters.characterIds.includes(id))) {
   art.add('pets/lifequest-cast/' + name + '.glb');
   const faces = castAssets[name];
   if (!Array.isArray(faces) || faces.some(face => typeof face !== 'string' || !/^face_[a-z]+$/.test(face))) {
@@ -155,6 +158,13 @@ for (const name of ['vivi', 'jingjing', 'gugugaga']) {
     }
     art.add(asset);
   }
+}
+// Explicitly ship only these supplied original-cast clips; never scan Doro's private directory.
+if (characters.characterIds.includes('jingjing')) for (const line of ['jingjing_hi', 'jingjing_name', 'jingjing_laugh']) {
+  for (const format of ['ogg', 'mp3']) art.add('pets/lifequest-cast/jingjing-voice/' + line + '.' + format);
+}
+if (characters.characterIds.includes('gugugaga')) for (const line of ['gugugaga_normal', 'gugugaga_normal2', 'gugugaga_question']) {
+  for (const format of ['ogg', 'mp3']) art.add('pets/lifequest-cast/gugugaga-voice/' + line + '.' + format);
 }
 if (bundleAshBed) art.add('pets/dev-furniture/UnityAshBed.glb');
 art.add('fonts/fonts.css');
@@ -191,14 +201,14 @@ if (exportAt >= 0) {
   const output = resolve(requested);
   await mkdir(output);
   const hostFiles = [
-    'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'src-tauri/build.rs', 'src-tauri/src/main.rs', 'src-tauri/src/desktop_pet.rs',
+    'src-tauri/Cargo.toml', 'src-tauri/Cargo.lock', 'src-tauri/build.rs', 'src-tauri/src/main.rs', 'src-tauri/src/desktop_pet.rs', 'src-tauri/src/agent_task_desk.rs',
     'src-tauri/tauri.conf.json', 'src-tauri/capabilities/companion.json', 'src-tauri/icons/icon.ico', 'src-tauri/icons/icon.png',
     'src-tauri/installer-hooks.nsh', 'LICENSE',
   ];
   const releaseFiles = [
     'build-signed-installer.mjs', 'check-browser.mjs', 'prepare-release-assets.mjs', 'verify-release-version.mjs', 'README.md',
   ];
-  const sourceFiles = ['desktop-public/build.mjs', 'desktop-public/theme-profile.mjs', 'desktop-public/item-profile.mjs', 'desktop-public/release-profile.mjs', 'desktop-public/index.html', 'desktop-public/desktop.css', 'tailwind.config.ts', ...inputs];
+  const sourceFiles = ['desktop-public/build.mjs', 'desktop-public/theme-profile.mjs', 'desktop-public/item-profile.mjs', 'desktop-public/release-profile.mjs', 'desktop-public/character-profile.mjs', 'desktop-public/index.html', 'desktop-public/desktop.css', 'tailwind.config.ts', ...inputs];
   const copy = async (name, from = root) => {
     await mkdir(dirname(join(output, name)), { recursive: true });
     await cp(join(from, name), join(output, name));

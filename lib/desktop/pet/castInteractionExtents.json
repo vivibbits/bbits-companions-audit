@@ -1,0 +1,138 @@
+{
+  "gugugaga": {
+    "profileFrontPx": 57.49,
+    "profileBackPx": 56.82,
+    "profileClipFrontPx": {
+      "idle": {
+        "right": 56.64,
+        "left": 57.49
+      },
+      "pet_head": {
+        "right": 52.84,
+        "left": 53.11
+      },
+      "pet_chin": {
+        "right": 44.33,
+        "left": 45.54
+      },
+      "groom": {
+        "right": 75.43,
+        "left": 80.26
+      },
+      "look_around": {
+        "right": 58.87,
+        "left": 57.45
+      },
+      "social_nose_touch": {
+        "right": 83.89,
+        "left": 83.47
+      },
+      "social_sniff": {
+        "right": 80.77,
+        "left": 82.34
+      },
+      "social_cheek_rub": {
+        "right": 79.88,
+        "left": 78.91
+      },
+      "social_receive": {
+        "right": 59.53,
+        "left": 61.9
+      },
+      "social_groom_other": {
+        "right": 87.73,
+        "left": 86.32
+      },
+      "social_startle_jump": {
+        "right": 68.39,
+        "left": 69.34
+      },
+      "social_play_roll": {
+        "right": 66.82,
+        "left": 107.61
+      }
+    },
+    "sleepProfileFrontPx": {
+      "right": 106.93,
+      "left": 118.32
+    },
+    "sleepQuarterPx": {
+      "right": {
+        "front": 101.26,
+        "back": 57.7
+      },
+      "left": {
+        "front": 70.04,
+        "back": 61.63
+      }
+    }
+  },
+  "jingjing": {
+    "profileFrontPx": 57.62,
+    "profileBackPx": 57.26,
+    "profileClipFrontPx": {
+      "idle": {
+        "right": 57.62,
+        "left": 56.55
+      },
+      "pet_head": {
+        "right": 56.95,
+        "left": 55.99
+      },
+      "pet_chin": {
+        "right": 56.95,
+        "left": 55.99
+      },
+      "groom": {
+        "right": 64.28,
+        "left": 59.15
+      },
+      "look_around": {
+        "right": 56.95,
+        "left": 55.99
+      },
+      "social_nose_touch": {
+        "right": 78.8,
+        "left": 72.47
+      },
+      "social_sniff": {
+        "right": 81.27,
+        "left": 75.37
+      },
+      "social_cheek_rub": {
+        "right": 79.16,
+        "left": 70.91
+      },
+      "social_receive": {
+        "right": 56.95,
+        "left": 55.99
+      },
+      "social_groom_other": {
+        "right": 74.24,
+        "left": 67.64
+      },
+      "social_startle_jump": {
+        "right": 61.27,
+        "left": 56.86
+      },
+      "social_play_roll": {
+        "right": 75.69,
+        "left": 98.67
+      }
+    },
+    "sleepProfileFrontPx": {
+      "right": 93.88,
+      "left": 84.9
+    },
+    "sleepQuarterPx": {
+      "right": {
+        "front": 53.23,
+        "back": 61.34
+      },
+      "left": {
+        "front": 76.86,
+        "back": 58.25
+      }
+    }
+  }
+}

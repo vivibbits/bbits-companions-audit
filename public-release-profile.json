@@ -45,5 +45,11 @@
     "workshop-cozy_beanie",
     "desk-yarn"
   ],
+  "characterIds": [
+    "little-vivi",
+    "jingjing",
+    "gugugaga"
+  ],
+  "defaultCharacterId": "little-vivi",
   "itemSizes": {}
 }

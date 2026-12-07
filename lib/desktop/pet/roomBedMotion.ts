@@ -130,18 +130,25 @@ function gugugagaAshMotions(stage: THREE.Group, fitted: THREE.Group) {
     return y;
   };
   const restFeet = lowestY(feet);
+  const belly = byName('Body.lower');
+  const tail = byName('Tail');
+  const bellyRestScale = belly?.scale.clone();
+  const tailRestPosition = tail?.position.clone();
+  const bellyWorld = vector(0, 0, 0);
+  const tailContact = vector(0, 0, 0);
   const clips = phases.map(phase => {
-    const duration = phase === 'sleep' ? 3.5 : CLIP_DURATIONS_SEC[phase];
+    const duration = phase === 'sleep' ? 4.4 : CLIP_DURATIONS_SEC[phase];
     const times: number[] = [], rot: number[] = [], pos: number[] = [];
     const bones = locals.map(({ bone }) => ({ name: bone.name, rot: [] as number[], pos: [] as number[] }));
     const q = new THREE.Quaternion();
+    const bellyScaleKeys: number[] = [], tailPositionKeys: number[] = [];
     for (let i = 0; i <= 24; i++) {
       const u = i / 24;
       const t = phase === 'wake_up' ? 1 - u : u;
       const lay = phase === 'sleep' ? 1 : easeAcross(t, .08, .94);
       const tuck = phase === 'sleep' ? 1 : easeAcross(t, .05, .67);
       const pillow = phase === 'sleep' ? 1 : easeAcross(t, .34, .95);
-      const breath = phase === 'sleep' ? (1 - Math.cos(2 * Math.PI * u)) / 2 : 0;
+      const breath = phase === 'sleep' ? soft(u / .43) * soft((1 - u) / .57) : 0;
       stage.position.set(0, 0, 0);
       stage.quaternion.copy(pose.setFromEuler(euler.set(d(-36 * lay), d(7 * lay), d(78 * lay))));
       for (let j = 0; j < locals.length; j++) {
@@ -149,10 +156,26 @@ function gugugagaAshMotions(stage: THREE.Group, fitted: THREE.Group) {
         const blend = l.bone.name.startsWith('Wing') ? tuck : /head|neck/i.test(l.bone.name) ? pillow : lay;
         l.bone.quaternion.copy(q.identity().slerp(l.delta, blend).multiply(l.restQ));
         l.bone.position.copy(l.restPos).addScaledVector(l.move, blend);
-        // Small hip breath; head and neck stay on the pillow.
-        if (l.bone.name === 'Bodylower') l.bone.position.y -= .000048 * breath;
-        bones[j].rot.push(...l.bone.quaternion.toArray());
-        bones[j].pos.push(...l.bone.position.toArray());
+      }
+      if (belly && bellyRestScale) belly.scale.copy(bellyRestScale);
+      if (tail && tailRestPosition) tail.position.copy(tailRestPosition);
+      stage.updateMatrixWorld(true);
+      if (phase === 'sleep' && belly?.parent && bellyRestScale) {
+        // Solve in mattress space, not the tiny imported bone units. Move only
+        // the lower-body skin outward; head, wing tips, feet and stage stay put.
+        tail?.getWorldPosition(tailContact);
+        belly.getWorldPosition(bellyWorld);
+        bellyWorld.y += .036 * breath;
+        belly.position.copy(belly.parent.worldToLocal(bellyWorld));
+        belly.scale.copy(bellyRestScale).multiplyScalar(1 + .045 * breath);
+        belly.updateWorldMatrix(false, true);
+        if (tail?.parent === belly) tail.position.copy(belly.worldToLocal(tailContact));
+        bellyScaleKeys.push(...belly.scale.toArray());
+        if (tail) tailPositionKeys.push(...tail.position.toArray());
+      }
+      for (let j = 0; j < locals.length; j++) {
+        bones[j].rot.push(...locals[j].bone.quaternion.toArray());
+        bones[j].pos.push(...locals[j].bone.position.toArray());
       }
       stage.updateMatrixWorld(true);
       const hips = .006 - lowestY(torso);
@@ -160,7 +183,7 @@ function gugugagaAshMotions(stage: THREE.Group, fitted: THREE.Group) {
       const lift = mix(planted, hips, easeAcross(lay, .67, .91));
       times.push(u * duration);
       rot.push(...stage.quaternion.toArray());
-      pos.push(.225 * lay, lift, .038 * lay);
+      pos.push(.225 * lay, phase === 'sleep' && i > 0 ? pos[1] : lift, .038 * lay);
     }
     const tracks: THREE.KeyframeTrack[] = [
       new THREE.QuaternionKeyframeTrack(KEY + '.quaternion', times, rot),
@@ -170,18 +193,41 @@ function gugugagaAshMotions(stage: THREE.Group, fitted: THREE.Group) {
       tracks.push(new THREE.QuaternionKeyframeTrack(b.name + '.quaternion', times, b.rot));
       tracks.push(new THREE.VectorKeyframeTrack(b.name + '.position', times, b.pos));
     }
+    if (belly && bellyScaleKeys.length) tracks.push(new THREE.VectorKeyframeTrack(belly.name + '.scale', times, bellyScaleKeys));
+    if (tail && tailPositionKeys.length) tracks.push(new THREE.VectorKeyframeTrack(tail.name + '.position', times, tailPositionKeys));
     return new THREE.AnimationClip(roomBedMotionName(phase), duration, tracks);
   });
   for (const l of locals) {
     l.bone.quaternion.copy(l.restQ);
     l.bone.position.copy(l.restPos);
   }
+  if (belly && bellyRestScale) belly.scale.copy(bellyRestScale);
+  if (tail && tailRestPosition) tail.position.copy(tailRestPosition);
   stage.quaternion.identity();
   stage.position.set(0, 0, 0);
   stage.updateMatrixWorld(true);
   return { stage, clips };
 }
 
+
+/** The same localized breath for ordinary beds, including Web where the Ash
+ *  Bed is not bundled. Keep the authored pose and all attachment tracks. */
+export function withGugugagaSleepBreathing(clip: THREE.AnimationClip, root: THREE.Object3D) {
+  const belly = root.getObjectByName('Bodylower');
+  if (!belly || clip.name !== 'sleep' || clip.duration <= 0 || clip.tracks.some(track => track.name === belly.name + '.scale')) return clip;
+  const output = clip.clone();
+  const times: number[] = [], scales: number[] = [];
+  const cycles = Math.max(1, Math.round(clip.duration / 4.4));
+  for (let i = 0; i <= cycles * 24; i++) {
+    const u = (i % 24) / 24;
+    const breath = soft(u / .43) * soft((1 - u) / .57);
+    const expansion = 1 + .105 * breath;
+    times.push(clip.duration * i / (cycles * 24));
+    scales.push(belly.scale.x * expansion, belly.scale.y * (1 + .025 * breath), belly.scale.z * expansion);
+  }
+  output.tracks.push(new THREE.VectorKeyframeTrack(belly.name + '.scale', times, scales));
+  return output;
+}
 
 /** Builds three dedicated bed clips on the actual companion rig, with a one-time
  *  posed-vertex mattress fit. No per-frame geometry scan or mesh reweighting. */

@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { applyBlink, expressionClip, faceForClip, type FaceName } from './expressions';
 import { getCreatorPet, getPetKind, type PetKind } from './petKinds';
+import { createCastInteractionMotions } from './castInteractionMotions';
 import { creatorAnimationAliases, fitCreatorPetModel } from './creatorPetModel';
 import { CLIP_PLAYBACK_RATE, type PetBrainOutput, type PetClipName, type PetYawMode } from './petBrain';
 import { hasDevRoomBed, type PetWearStyles } from './settings';
-import { createRoomBedMotions, isRoomBedInstance, roomBedMotionName } from './roomBedMotion';
+import { createRoomBedMotions, isRoomBedInstance, roomBedMotionName, withGugugagaSleepBreathing } from './roomBedMotion';
 import { BED_SPECS, bedView } from './beds';
 
 /**
@@ -92,6 +93,8 @@ export interface PetRendererHandle {
     dtSeconds: number,
     documentHidden: boolean,
   ): boolean;
+  /** Normalized screen position of the animated bite point, when drawn. */
+  getBitePoint?(): Readonly<{ x: number; y: number }> | null;
   resize(dpr?: number): void;
   /** Scales all light intensities (1 = default). */
   setBrightness(multiplier: number): void;
@@ -294,6 +297,15 @@ export function createPetRenderer(
   let mixer: THREE.AnimationMixer | null = null;
   let headBone: THREE.Object3D | null = null;
   const HEAD_UP = new THREE.Vector3(0, 1, 0);
+  // The two built-ins paint the mouth on their face, rather than using a jaw bone.
+  const biteOffset = !creator
+    ? new THREE.Vector3(0, kind === 'doro' ? .044 : .022, kind === 'doro' ? .345 : .235)
+    : null;
+  let biteBone: THREE.Object3D | null = null;
+  let authoredBiteOffset: THREE.Vector3 | null = null;
+  const biteProjection = new THREE.Vector3();
+  const bitePoint = { x: 0, y: 0 };
+  let biteProjected = false;
   const savedHeadQuat = new THREE.Quaternion();
   const glanceQuat = new THREE.Quaternion();
   const actions = new Map<string, THREE.AnimationAction>();
@@ -381,11 +393,11 @@ export function createPetRenderer(
   }
 
   let lastSocialClipToken: string | undefined;
-  function playClip(clip: PetClipName, loop: boolean, forceRestart = false, roomBed = false): void {
+  function playClip(clip: PetClipName, loop: boolean, forceRestart = false, roomBed = false, seated = false): void {
     if (!mixer || actions.size === 0) return;
     const fallback: PetClipName = clip === 'trot' || clip === 'run' ? 'walk' : 'idle';
     const specialName = roomBedMotionName(clip);
-    const resolvedName = roomBed && actions.has(specialName) ? specialName : actions.has(clip) ? clip : fallback;
+    const resolvedName = seated && clip === 'idle' && actions.has('cast_seated_idle') ? 'cast_seated_idle' : roomBed && actions.has(specialName) ? specialName : actions.has(clip) ? clip : fallback;
     const nextAction = actions.get(resolvedName);
     if (!nextAction) return;
 
@@ -413,6 +425,7 @@ export function createPetRenderer(
     activeAction = nextAction;
     currentClip = clip;
     authoredFaceClip = creator ? nextAction.getClip().name : null;
+    canvas.dataset.petPlayingClip = nextAction.getClip().name;
     dirty = true;
     if (resolvedName === specialName) canvas.dataset.roomBedMotion = resolvedName;
     else delete canvas.dataset.roomBedMotion;
@@ -434,7 +447,11 @@ export function createPetRenderer(
       petRoot = root;
       void wearables.refresh();
 
+      let mouthMesh: THREE.Mesh | null = null;
       root.traverse((node) => {
+        const landmark = node.name.split(/[:|]/).at(-1) ?? '';
+        if (creator && /^(?:mouth[_ .-]?(?:socket|anchor)|(?:socket|anchor)[_ .-]?mouth)$/i.test(landmark)) biteBone = node;
+        if (creator && /^mouth$/i.test(landmark) && (node as THREE.Mesh).isMesh) mouthMesh = node as THREE.Mesh;
         if (!headBone && node.name === 'head') {
           headBone = node;
         }
@@ -455,11 +472,19 @@ export function createPetRenderer(
           }
         }
       });
+      if (creator && !biteBone && headBone && mouthMesh) {
+        const mouth = mouthMesh as THREE.Mesh;
+        mouth.geometry.computeBoundingBox();
+        if (mouth.geometry.boundingBox) {
+          authoredBiteOffset = headBone.worldToLocal(mouth.localToWorld(mouth.geometry.boundingBox.getCenter(new THREE.Vector3())));
+        }
+      }
 
       mixer = new THREE.AnimationMixer(roomMotions?.stage ?? root);
 
       for (let i = 0; i < gltf.animations.length; i++) {
-        const clip = gltf.animations[i];
+        const source = gltf.animations[i];
+        const clip = isGugugaga && source.name === 'sleep' ? withGugugagaSleepBreathing(source, root) : source;
         actions.set(clip.name, mixer.clipAction(clip));
       }
 
@@ -469,6 +494,10 @@ export function createPetRenderer(
           const action = actions.get(name);
           if (action) actions.set(destination, action);
         }
+      }
+      // Native character clips take precedence; replace generic action aliases with rig-specific acting.
+      for (const clip of createCastInteractionMotions(root, kind, new Set(gltf.animations.map(a => a.name)), gltf.animations)) {
+        actions.set(clip.name, mixer.clipAction(clip));
       }
       loaded = true;
       dirty = true;
@@ -539,7 +568,7 @@ export function createPetRenderer(
       dirty = false;
 
       if (loaded) {
-        playClip(output.clip, output.loop, !!output.socialClipToken && output.socialClipToken !== lastSocialClipToken, roomBed);
+        playClip(output.clip, output.loop, !!output.socialClipToken && output.socialClipToken !== lastSocialClipToken, roomBed, output.seated);
         lastSocialClipToken = output.socialClipToken;
         if (mixer && output.previewTimeSec !== undefined && activeAction) {
           activeAction.stopFading(); activeAction.setEffectiveWeight(1);
@@ -588,7 +617,19 @@ export function createPetRenderer(
         const progress = activeAction.time / activeAction.getClip().duration;
         ashBlend = output.clip === 'sleep' ? 1 : output.clip === 'wake_up' ? 1 - progress : progress;
       }
-      gl.render(scene, cameraForAsh(THREE.MathUtils.clamp(ashBlend, 0, 1)));
+      const renderCamera = cameraForAsh(THREE.MathUtils.clamp(ashBlend, 0, 1));
+      biteProjected = false;
+      if (loaded && output.clip === 'eat') {
+        const headOffset = authoredBiteOffset ?? biteOffset;
+        if (biteBone) biteBone.getWorldPosition(biteProjection);
+        else if (headBone && headOffset) headBone.localToWorld(biteProjection.copy(headOffset));
+        else modelPivot.localToWorld(biteProjection.set(0, .47, .3));
+        biteProjection.project(renderCamera);
+        bitePoint.x = (biteProjection.x + 1) / 2;
+        bitePoint.y = (1 - biteProjection.y) / 2;
+        biteProjected = Number.isFinite(bitePoint.x) && Number.isFinite(bitePoint.y);
+      }
+      gl.render(scene, renderCamera);
       if (loaded && canvas.dataset.modelLoadState === 'loading') canvas.dataset.modelLoadState = 'ready';
       if (headBone && appliedHeadGlance) {
         headBone.quaternion.copy(savedHeadQuat);
@@ -596,6 +637,8 @@ export function createPetRenderer(
       drawCount += 1;
       return true;
     },
+
+    getBitePoint() { return biteProjected ? bitePoint : null; },
 
     getMetrics() {
       return {

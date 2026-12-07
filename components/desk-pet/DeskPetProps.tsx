@@ -1,8 +1,8 @@
 import React from 'react';
-import { baseItemId, getPetItem, isBoomboxPropId, isBoxPropId, isCartPropId, isConePropId, isKeycapPropId, ITEM_PX_PER_UNIT, loadItemsManifest, type PropBehaviour } from '../../lib/desktop/pet/petItems';
+import { baseItemId, DEV_TASK_DESK_ID, getPetItem, isBoomboxPropId, isBoxPropId, isCartPropId, isConePropId, isKeycapPropId, ITEM_PX_PER_UNIT, loadItemsManifest, type PropBehaviour } from '../../lib/desktop/pet/petItems';
 import { DEFAULT_KEYCAP_SOUND_PROFILE, playKeycapSound } from '../../lib/desktop/pet/keycapAudio';
 import {
-  dropProp, findStackTarget, getPropDimensions, knockOffProp, layoutProps, liftProp, propSurfaceRect, propToySurfaces,
+  canMovePlacedProp, dropProp, findStackTarget, tooSmallStackTarget, getPropDimensions, knockOffProp, nudgeStackedProp, layoutProps, liftProp, propSurfaceRect, propToySurfaces,
   settleProps, toPetPropInputs, type PetPropInput,
 } from '../../lib/desktop/pet/placedProps';
 import { fallbackPropSnapshot, loadPropSnapshot, propSnapshotKey } from '../../lib/desktop/pet/propSnapshots';
@@ -145,8 +145,9 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
   onCartCrash?: (info: { cartId: string; dir: -1 | 1; hard: boolean }) => void;
   /** Shared desktop background music state & radio controls for Retro Boombox. */
   musicPlaying?: boolean;
+  onBoomboxOpen?: (id: string, anchor: DOMRect) => void;
   onBoomboxAction?: (action: 'toggle' | 'stop' | 'prev' | 'next') => void;
-}>(({ placed, scale, hidden, fineYaw, save, onDragging, onCamera, onPlay, onMenu, soundVolume = 0.75, onCartCrash, musicPlaying = false, onBoomboxAction }, ref) => {
+}>(({ placed, scale, hidden, fineYaw, save, onDragging, onCamera, onPlay, onMenu, soundVolume = 0.75, onCartCrash, musicPlaying = false, onBoomboxOpen, onBoomboxAction }, ref) => {
   const fineYawRef = React.useRef(fineYaw);
   fineYawRef.current = fineYaw;
   const [yawReady, setYawReady] = React.useState(false);
@@ -167,6 +168,10 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
   const lastActors = React.useRef<PetActor[]>([]);
   const glowing = React.useRef<string | null>(null);
   const knocking = React.useRef(new Set<string>());
+  const knockAfter = React.useRef<Record<string, number>>({});
+  const [dropHint, setDropHint] = React.useState<{ x: number; y: number; text: string } | null>(null);
+  const tipTimeout = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  React.useEffect(() => () => clearTimeout(tipTimeout.current), []);
   const boxTrapStart = React.useRef<Record<string, number>>({});
   const boxTrapLastRattle = React.useRef<Record<string, number>>({});
   const [snaps, setSnaps] = React.useState<Record<string, BedSnapshot>>({});
@@ -367,10 +372,13 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
   /** Tumble a knocked item off the far side (Web Animations), then make it a floor item and persist it. */
   const knock = (id: string, dir: -1 | 1, s: number) => {
     const item = positions.current.find((v) => v.id === id);
-    if (!item?.on || knocking.current.has(id)) return;
+    const now = performance.now();
+    if (!item?.on || item.locked || drag.current || knocking.current.has(id) || (knockAfter.current[id] ?? 0) > now) return;
+    const landed = knockOffProp(positions.current, id, dir, workAreasNow(), s).find((v) => v.id === id);
+    if (!landed || landed.on) return;
+    knockAfter.current[id] = now + 90_000;
     knocking.current.add(id);
     const from = layoutProps(positions.current, s).get(id)!;
-    const landed = knockOffProp(positions.current, id, dir, workAreasNow(), s).find((v) => v.id === id)!;
     const dx = landed.x - from.x; const dy = landed.y - from.baseY;
     const img = backImg.current[id];
     let anim: Animation | undefined;
@@ -384,7 +392,9 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
     }
     window.setTimeout(() => {
       knocking.current.delete(id);
-      if (!positions.current.find((v) => v.id === id)?.on) { anim?.cancel(); return; }
+      const current = positions.current.find((v) => v.id === id);
+      if (!current || current.on !== item.on || current.locked || drag.current ||
+          current.dx !== item.dx || current.x !== item.x || current.y !== item.y) { anim?.cancel(); return; }
       positions.current = knockOffProp(positions.current, id, dir, workAreasNow(), scaleRef.current);
       place(lastActors.current, scaleRef.current);
       anim?.cancel();
@@ -417,7 +427,7 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
     const cartD = getPropDimensions(cartId, s, cartProp.size, cartProp.rotation, cartProp.rotationX, cartProp.rotationZ);
     const dir: -1 | 1 = vx >= 0 ? 1 : -1;
     for (const c of positions.current) {
-      if (!isConePropId(c.id) || c.on) continue;
+      if (!isConePropId(c.id) || c.on || !canMovePlacedProp(positions.current, c.id)) continue;
       if ((coneBumpCooldown.current[c.id] ?? 0) > nowMs) continue;
       if (Math.abs(c.y - cartY) > 44 * s) continue;
       const coneD = getPropDimensions(c.id, s, c.size, c.rotation, c.rotationX, c.rotationZ);
@@ -455,6 +465,7 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
         positions.current = positions.current.map((p) => {
           const vx0 = cartVel.current[p.id];
           if (vx0 === undefined || drag.current?.id === p.id || p.on) return p;
+          if (!canMovePlacedProp(positions.current, p.id)) { delete cartVel.current[p.id]; return p; }
           let vx = vx0;
           const d = getPropDimensions(p.id, s, p.size, p.rotation, p.rotationX, p.rotationZ);
           const wa = monitorFor(p.x, p.y, workAreas);
@@ -510,6 +521,7 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
         positions.current = positions.current.map((p) => {
           const vel = coneVel.current[p.id];
           if (!vel || drag.current?.id === p.id || p.on) return p;
+          if (!canMovePlacedProp(positions.current, p.id)) { delete coneVel.current[p.id]; return p; }
           let { vx, vy } = vel;
           const d = getPropDimensions(p.id, s, p.size, p.rotation, p.rotationX, p.rotationZ);
           const wa = monitorFor(p.x, p.y, workAreas);
@@ -571,7 +583,18 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
         if (fx && lastFxSeq.current.get(actor) !== fx.seq) {
           lastFxSeq.current.set(actor, fx.seq);
           if (fx.kind === 'knock') knock(fx.id, fx.dir ?? 1, s);
-          else playFx(fx.id, fx.kind, fx.strength);
+          else if (fx.kind === 'nudge') {
+            const now = performance.now();
+            if (!drag.current && !knocking.current.has(fx.id) && (knockAfter.current[fx.id] ?? 0) <= now) {
+              const moved = nudgeStackedProp(positions.current, fx.id, fx.dir ?? 1, s);
+              if (moved) {
+                knockAfter.current[fx.id] = now + 35_000;
+                positions.current = moved;
+                save(moved);
+              }
+            }
+          }
+          else if (!positions.current.find((p) => p.id === fx.id)?.locked) playFx(fx.id, fx.kind, fx.strength);
         }
       }
       place(actors, s);
@@ -588,6 +611,9 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
       propHandles.current[active.id]?.setManualPressed(false);
     }
     try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* synthetic events */ }
+    // A swipe on a locked prop must not turn into an accidental tap action.
+    if (!active.moved && !canMovePlacedProp(positions.current, active.id) &&
+        Math.hypot(event.clientX - active.x, event.clientY - active.y) > 5) return;
     if (wasKeycap && !active.moved) {
       if (!cancelled && soundVolume > 0.001) {
         const currentProp = positions.current.find((v) => v.id === active.id);
@@ -596,10 +622,14 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
       return;
     }
     const workAreas = workAreasNow();
+    clearTimeout(tipTimeout.current);
+    tipTimeout.current = setTimeout(() => setDropHint(null), 2400);
+    if (cancelled) setDropHint(null);
     positions.current = active.moved && !cancelled
       ? dropProp(positions.current, active.id, workAreas, scale, blocked)
       : settleProps(positions.current.map((v) => v.id === active.id && !v.on ? { ...v, on: undefined, dx: undefined } : v), workAreas, scale);
     const p = positions.current.find((v) => v.id === active.id)!;
+    if (active.moved && !cancelled && p.on) knockAfter.current[p.id] = performance.now() + 12_000;
     if (isCartPropId(active.id) && active.moved && !cancelled && !p.on && Math.abs(active.vx) > 90) {
       // Launch car-like coasting momentum on swift cart flick!
       cartVel.current[active.id] = Math.max(-2200, Math.min(2200, active.vx));
@@ -618,7 +648,17 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
     if (!cancelled && !active.moved) {
       if (isBoomboxPropId(p.id)) {
         playFx(p.id, 'wobble');
-        onBoomboxAction?.('toggle');
+        if (onBoomboxOpen && (event.pointerType === 'touch' || window.matchMedia('(pointer: coarse) and (hover: none)').matches)) {
+          const anchor = (back.current[p.id] ?? event.currentTarget).getBoundingClientRect();
+          onBoomboxOpen(p.id, anchor);
+        } else {
+          if (onBoomboxOpen && (event.pointerType === 'touch' || window.matchMedia('(pointer: coarse) and (hover: none)').matches)) {
+          const anchor = (back.current[p.id] ?? event.currentTarget).getBoundingClientRect();
+          onBoomboxOpen(p.id, anchor);
+        } else {
+          onBoomboxAction?.('toggle');
+        }
+        }
       } else if (isBoxPropId(p.id)) {
         playFx(p.id, 'wobble');
         onPlay?.(p);
@@ -635,7 +675,10 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
     }
   };
   const initial = layoutProps(placed, clampDeskPetScale(scale));
-  return <>{placed.map((p) => {
+  return <>
+    {dropHint && !hidden && <div role="status" className="pointer-events-none fixed z-[100] max-w-[240px] rounded-lg border border-[var(--sk-border)] bg-[var(--sk-surface-raised)] px-2 py-1 text-xs text-[var(--sk-ink)] shadow-md"
+      style={{ left: dropHint.x, top: dropHint.y }}>{dropHint.text}</div>}
+    {placed.map((p) => {
     const liveYaw = fineYaw?.id === p.id ? fineYaw.rotation : undefined;
     const d = getPropDimensions(p.id, scale, p.size, liveYaw ?? p.rotation, p.rotationX, p.rotationZ);
     const at = initial.get(p.id) ?? { x: p.x, baseY: p.y };
@@ -645,6 +688,8 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
       if (e.button !== 0) return;
       e.stopPropagation();
       delete cartVel.current[p.id];
+      clearTimeout(tipTimeout.current);
+      setDropHint(null);
       // Grab where it is drawn (a stacked item stands on its support's top, not on the floor).
       const live = layoutProps(positions.current, scale).get(p.id) ?? { x: p.x, baseY: p.y };
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -660,7 +705,8 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
     };
     const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-      const active = drag.current; if (!active || active.id !== p.id) return;
+      const active = drag.current; if (!active || active.id !== p.id || knocking.current.has(p.id) ||
+        !canMovePlacedProp(positions.current, p.id)) return;
       if (!active.moved && Math.hypot(e.clientX - active.x, e.clientY - active.y) > 5) {
         active.moved = true;
         onDragging(true);
@@ -699,9 +745,20 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
       positions.current = positions.current.map((v) =>
         v.id === p.id ? { ...v, x, y } : v,
       );
-      glow(findStackTarget(positions.current, p.id, x, y, scale, blocked)?.on ?? null);
+      const target = findStackTarget(positions.current, p.id, x, y, scale, blocked);
+      glow(target?.on ?? null);
+      const tooSmall = target ? null : tooSmallStackTarget(positions.current, p.id, x, y, scale);
+      if (tooSmall) {
+        const area = monitorFor(x, y, workAreasNow());
+        setDropHint({
+          x: Math.max(area.x + 8, Math.min(e.clientX + 16, area.x + area.w - 254)),
+          y: Math.max(area.y + 8, Math.min(e.clientY + 16, area.y + area.h - 56)),
+          text: 'Does not fit here. Try a smaller size or a wider, flat surface.',
+        });
+      } else setDropHint(null);
     };
     const isWorkshop = p.id.startsWith('workshop-');
+    const isTaskDesk = baseItemId(p.id) === DEV_TASK_DESK_ID;
     const interactiveCursor = isKeycapPropId(p.id) || isBoomboxPropId(p.id) ? 'pointer' : 'grab';
     const interactiveHandlers = {
       onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => {
@@ -717,9 +774,16 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
     };
     return <div className="contents group/box-lid" key={p.id}>
       <div ref={(el) => { back.current[p.id] = el; }} data-pet-prop={p.id} data-item-rotation={liveYaw ?? p.rotation ?? 0} aria-label={getPetItem(p.id)?.displayName}
-        className={isWorkshop
-          ? 'pointer-events-none absolute left-0 top-0 select-none'
-          : 'deskorb-interactive tauri-interactive group pointer-events-auto absolute left-0 top-0 touch-none select-none'}
+        title={isTaskDesk ? 'Right-click to open Task Desk; drag to move' : undefined}
+        tabIndex={isTaskDesk ? 0 : undefined}
+        onKeyDown={isTaskDesk ? (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'ContextMenu') return;
+          e.preventDefault();
+          e.stopPropagation();
+          const rect = e.currentTarget.getBoundingClientRect();
+          onMenu?.(p.id, rect.left + rect.width / 2, rect.top + rect.height / 2, rect);
+        } : undefined}
+        className="pointer-events-none absolute left-0 top-0 touch-none select-none"
         style={isWorkshop ? style : { ...style, cursor: interactiveCursor }}
         {...(isWorkshop ? {} : interactiveHandlers)}>
         {isWorkshop ? (
@@ -757,7 +821,8 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
                 width={d.w}
                 height={d.h}
                 hidden={hidden}
-                interacting={occupiedSet.has(p.id) || (isBoomboxPropId(p.id) && musicPlaying)}
+                interacting={!isBoomboxPropId(p.id) && occupiedSet.has(p.id)}
+                radioPlaying={isBoomboxPropId(p.id) && musicPlaying}
                 capColor={p.capColor}
                 switchColor={p.switchColor}
                 soundProfile={p.soundProfile}
@@ -783,7 +848,7 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
               {isBoomboxPropId(p.id) ? (
                 <div
                   data-boombox-controls={p.id}
-                  className="deskorb-interactive tauri-interactive pointer-events-auto absolute bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-[var(--sk-border)] bg-[var(--sk-surface)]/95 px-1.5 py-0.5 text-[10px] text-[var(--sk-ink)] opacity-0 shadow-md transition-opacity group-hover:opacity-100"
+                  className="deskorb-interactive tauri-interactive pointer-events-auto absolute bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-[var(--sk-border)] bg-[var(--sk-surface)]/95 px-1.5 py-0.5 text-[10px] text-[var(--sk-ink)] opacity-0 shadow-md transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:!hidden focus-within:opacity-100 [@media(hover:none)]:!hidden"
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -797,6 +862,7 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
           </>
         ) : (
           <>
+            <div data-pet-prop-hit={p.id} className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none" style={{ left: d.hitLeft, top: d.hitTop, width: d.hitW, height: d.hitH, cursor: interactiveCursor }} />
             <img ref={(el) => { backImg.current[p.id] = el; }} src={snap.back} alt="" draggable={false} className="pointer-events-none block h-full w-full"
               style={{ visibility: liveYaw !== undefined && yawReady ? 'hidden' : undefined }} />
             {liveYaw !== undefined ? (

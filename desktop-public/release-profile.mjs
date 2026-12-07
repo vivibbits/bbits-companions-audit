@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { publicCharacterSelection } from './character-profile.mjs';
 
 const assetDirectoryByTheme = {
   'atelier-dark': 'atelier-dark',
@@ -34,12 +35,14 @@ export async function readReleaseProfile(root, main, flags) {
   if (profile?.version !== 1 || !validIds(profile.themeIds) || !profile.themeIds.includes(profile.defaultThemeId) || !validIds(profile.itemIds)) {
     throw new Error('Choose a default among the selected themes and export a valid Companion release profile.');
   }
+  const characters = publicCharacterSelection(profile.characterIds, profile.defaultCharacterId);
+  if (!characters) throw new Error('Choose a valid public character roster and starter. Doro and private packs are not exportable.');
   const itemSizes = profile.itemSizes;
   if (itemSizes !== undefined && (!itemSizes || typeof itemSizes !== 'object' || Array.isArray(itemSizes) ||
     Object.entries(itemSizes).some(([id, size]) => !/^[a-z0-9_-]+$/.test(id) || !Number.isFinite(size) || size < 0.5 || size > 2))) {
     throw new Error('Choose item sizes between 50% and 200%.');
   }
-  return { version: 1, themeIds: profile.themeIds, defaultThemeId: profile.defaultThemeId, itemIds: profile.itemIds, ...(itemSizes ? { itemSizes } : {}) };
+  return { version: 1, themeIds: profile.themeIds, defaultThemeId: profile.defaultThemeId, itemIds: profile.itemIds, ...characters, ...(itemSizes ? { itemSizes } : {}) };
 }
 
 export async function prepareThemeSource(root, filename, profile) {

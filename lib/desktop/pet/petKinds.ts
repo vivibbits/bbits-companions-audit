@@ -1,3 +1,4 @@
+import castInteractionExtents from './castInteractionExtents.json';
 import viviClips from '../../../public/pets/little-vivi/clips.json';
 import doroClips from '../../../public/pets/doro/clips.json';
 import viviExpressions from '../../../public/pets/little-vivi/expressions/expressions.json';
@@ -54,7 +55,11 @@ export function getCreatorPet(kind: PetKind): CreatorPetVisual | undefined {
 export function getPetKind(kind: PetKind) {
   const creator = getCreatorPet(kind);
   const geometry = PET_KINDS[builtInPetGeometry(kind)];
-  return creator ? { ...geometry, ...creator, expressionsBaseUrl: '' } : geometry;
+  // A Little Vivi-sized meeting gap leaves visible air between the smaller
+  // cast actors. These reaches are measured from their own animated skin.
+  const cast = kind === 'creator-lifequest-jingjing' ? castInteractionExtents.jingjing :
+    kind === 'creator-lifequest-gugugaga' ? castInteractionExtents.gugugaga : undefined;
+  return creator ? { ...geometry, ...cast, ...creator, expressionsBaseUrl: '' } : geometry;
 }
 
 export const PET_KINDS = {

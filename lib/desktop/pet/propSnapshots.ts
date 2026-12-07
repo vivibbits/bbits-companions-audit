@@ -2,13 +2,14 @@ import * as THREE from 'three';
 import { placementAngleKey } from './placementOrientation';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { renderPlacedModel, type BedSnapshot } from './bedSnapshots';
-import { baseItemId, getPetItem, loadItemsManifest } from './petItems';
+import { baseItemId, DEV_TASK_DESK_ID, getPetItem, loadItemsManifest } from './petItems';
 import { propModelSpec, propSnapshotCrop } from './placedProps';
 import { adaptWorkshopMaterials } from './workshop/workshopMaterialAdapter';
 
 const cache = new Map<string, Promise<BedSnapshot>>();
 const SNAPSHOT_CACHE_LIMIT = 32;
 export function fallbackPropSnapshot(id: string): BedSnapshot {
+  if (baseItemId(id) === DEV_TASK_DESK_ID) return { back: getPetItem(id)?.icon ?? '', front: '' };
   const tunnel = getPetItem(id)?.behaviour === 'tunnel';
   const svg = (s: string) => 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80">${s}</svg>`);
   return { back: svg(tunnel ? '<path d="M5 75V35Q5 5 60 5T115 35V75H94V36Q94 20 60 20T26 36V75Z" fill="#c1b1d9"/>' : '<path d="M10 75V32Q60 2 110 32V75Z" fill="#c1b1d9"/><ellipse cx="60" cy="32" rx="50" ry="16" fill="#f5d4e1"/>'),

@@ -56,9 +56,15 @@ export type PetCueId = PetSoundId | PetVoiceId;
  * mp3 when Ogg does not decode (Safari / WebKit on macOS). The owner's recordings, trimmed to mono.
  */
 export const PET_VOICE_FILES: Readonly<Partial<Record<PetKind, Readonly<Partial<Record<PetVoiceId, readonly string[]>>>>>> = Object.freeze({
-  doro: Object.freeze({
-    voice: Object.freeze(['/pets/doro/sfx/doro_voice']),
-    voice_question: Object.freeze(['/pets/doro/sfx/doro_voice_question']),
+  // Doro intentionally has no built-in recordings. Only an installed pack supplies them.
+  'creator-lifequest-jingjing': Object.freeze({
+    voice: Object.freeze(['/pets/lifequest-cast/jingjing-voice/jingjing_hi']),
+    voice_question: Object.freeze(['/pets/lifequest-cast/jingjing-voice/jingjing_name']),
+    voice_hop: Object.freeze(['/pets/lifequest-cast/jingjing-voice/jingjing_laugh']),
+  }),
+  'creator-lifequest-gugugaga': Object.freeze({
+    voice: Object.freeze(['/pets/lifequest-cast/gugugaga-voice/gugugaga_normal', '/pets/lifequest-cast/gugugaga-voice/gugugaga_normal2']),
+    voice_question: Object.freeze(['/pets/lifequest-cast/gugugaga-voice/gugugaga_question']),
   }),
   'little-vivi': Object.freeze({
     voice_hop: Object.freeze(['/pets/little-vivi/sfx/lv_happy_hop']),
@@ -91,6 +97,10 @@ export function registerImportedPetVoices(kind: PetKind, recordings: Partial<Rec
   }
   const previous = importedVoiceVariants.get(kind);
   importedVoiceVariants.set(kind, variants);
+  // A pack can be installed after the first audio gesture.
+  // Warm just its local Blob URLs so the first in-game cue has a decoded sample.
+  const bank = voiceBank();
+  if (bank) for (const url of urls) void bank.load(url);
   let active = true;
   return () => {
     if (!active) return;
@@ -187,17 +197,34 @@ export const VOICE_MARKS: Readonly<Partial<Record<PetKind, Readonly<ClipVoiceMar
     held: [{ frame: 1, id: 'voice_question', once: true }],
     social_sniff: [{ frame: 1, id: 'voice_question', once: true }],
   }),
+  'creator-lifequest-jingjing': Object.freeze<ClipVoiceMarks>({
+    happy_hop: [{ frame: 4, id: 'voice_hop', replaces: 'chirp' }],
+    boop: [{ frame: 5, id: 'voice', replaces: 'pip' }],
+    social_nose_touch: [{ frame: 22, id: 'voice', once: true }],
+    held: [{ frame: 1, id: 'voice_question', once: true }],
+  }),
+  'creator-lifequest-gugugaga': Object.freeze<ClipVoiceMarks>({
+    happy_hop: [{ frame: 4, id: 'voice', replaces: 'chirp' }],
+    boop: [{ frame: 5, id: 'voice', replaces: 'pip' }],
+    social_nose_touch: [{ frame: 22, id: 'voice', once: true }],
+    wake_up: [{ frame: 10, id: 'voice', once: true }],
+    look_around: [{ frame: 1, id: 'voice_question', once: true }],
+    peek_down: [{ frame: 1, id: 'voice_question', once: true }],
+    held: [{ frame: 1, id: 'voice_question', once: true }],
+    social_sniff: [{ frame: 1, id: 'voice_question', once: true }],
+  }),
 });
 
 type CueMark = { frame: number; id: PetCueId; once?: boolean };
 const marksCache = new Map<string, readonly CueMark[]>();
 /** The synth marks of `clip`, minus those a voiced kind replaces, plus that kind's voice marks. */
 export function clipMarksFor(kind: PetKind, clip: PetClipName): readonly CueMark[] {
-  const key = `${kind}/${clip}`;
+  const synth: readonly CueMark[] = CLIP_SOUND_MARKS[clip] ?? [];
+  const voice = (VOICE_MARKS[kind]?.[clip] ?? []).filter(mark => voiceVariants(kind, mark.id).length > 0);
+  // Pack installation/removal can change which voice marks replace a synth cue.
+  const key = `${kind}/${clip}/${voice.map(mark => mark.id).join(',')}`;
   let marks = marksCache.get(key);
   if (!marks) {
-    const synth: readonly CueMark[] = CLIP_SOUND_MARKS[clip] ?? [];
-    const voice: readonly VoiceMark[] = VOICE_MARKS[kind]?.[clip] ?? [];
     const replaced = new Set(voice.map((v) => v.replaces).filter(Boolean));
     marks = [...synth.filter((m) => !replaced.has(m.id as PetSoundId)), ...voice.map(({ frame, id, once }) => ({ frame, id, once }))];
     marksCache.set(key, marks);

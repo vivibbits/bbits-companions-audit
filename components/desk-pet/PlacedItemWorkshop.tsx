@@ -25,6 +25,7 @@ export interface PlacedItemWorkshopProps {
   renderPreview?: (rotation: number, fallbackSrc: string | undefined, rotationX: number, rotationZ: number) => React.ReactNode;
   companionLabel?: string;
   showCompanion?: boolean;
+  extraControls?: React.ReactNode;
   /** Optional world preview; changes here must not be persisted. */
   onPreview?: (next: PlacedItemTransform) => void;
   onApply: (next: PlacedItemTransform) => void;
@@ -229,7 +230,7 @@ function ScreenPreview({ itemLabel, previewSrc, renderPreview, transform, bounds
 
 export function PlacedItemWorkshop({
   itemLabel, value, defaults, bounds, poseBounds = POSE_BOUNDS, previewSrc, renderPreview,
-  companionLabel = 'Companion', showCompanion = true, onPreview, onApply, onCancel,
+  companionLabel = 'Companion', showCompanion = true, extraControls, onPreview, onApply, onCancel,
 }: PlacedItemWorkshopProps) {
   const opening = React.useRef(value);
   const limits = bounds ?? suggestedBounds(opening.current);
@@ -394,6 +395,7 @@ export function PlacedItemWorkshop({
               </div>
             </div>
 
+            {extraControls}
             {showCompanion && (
               <div className={PANEL} role="group" aria-label="Companion position on item">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -415,7 +417,7 @@ export function PlacedItemWorkshop({
           <button type="button" className={ACTION_CORE + ' border-current bg-[var(--sk-accent)] font-semibold text-[var(--sk-on-accent)]'} onClick={() => onApply(current.current)}><Check size={15} aria-hidden="true" /> Apply</button>
         </footer>
       </section>
-    </div>, document.body
+    </div>, document.getElementById('bbits-runtime') ?? document.body
   );
 }
 

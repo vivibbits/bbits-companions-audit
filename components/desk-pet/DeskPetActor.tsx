@@ -105,9 +105,9 @@ const FxSprite: React.FC<{ kind: PetFxEvent['kind']; x: number; y: number; dx: n
 
 
 /** Each actor owns its GPU lifecycle and pointer queue; only the parent schedules frames. */
-export function DeskPetActor({ actor, entry, label, scale, brightness, fitPetId, frame = false, hidden, onMenu, onInteract }: {
+export function DeskPetActor({ actor, entry, label, scale, brightness, fitPetId, frame = false, carryingMail = false, hidden, onMenu, onInteract }: {
   actor: PetActor; entry: DeskPetEntry; label: string; scale: number; brightness: number;
-  fitPetId?: string; frame?: boolean; hidden: boolean; onInteract: () => void; onMenu: (id: string, x: number, y: number) => void;
+  fitPetId?: string; frame?: boolean; carryingMail?: boolean; hidden: boolean; onInteract: () => void; onMenu: (id: string, x: number, y: number) => void;
 }) {
   const [fxItems, setFxItems] = React.useState<FloatingFx[]>([]);
   const fxId = React.useRef(0);
@@ -169,6 +169,13 @@ export function DeskPetActor({ actor, entry, label, scale, brightness, fitPetId,
   return <>
     <div ref={(el) => { actor.stage = el; }} data-pet-stage={entry.id} className="pointer-events-none absolute left-0 top-0" style={{ width: w, height: h, outline: frame ? '1px solid #ffffff88' : undefined }}>
       <canvas key={entry.kind} ref={(el) => { actor.canvas = el; }} data-pet-id={entry.id} width={PET_CANVAS_W} height={PET_CANVAS_H} className="pointer-events-none block" style={{ width: w, height: h }} />
+      {carryingMail && !hidden && <svg data-mail-delivery-envelope aria-hidden="true" viewBox="0 0 36 27"
+        style={{ position:'absolute', left:'56%', top:'57%', width: Math.max(16,Math.round(28*scale)), pointerEvents:'none',
+          filter:'drop-shadow(0 2px 2px #44302490)', transform:'rotate(-12deg)' }}>
+        <rect x="2" y="3" width="32" height="22" rx="4" fill="#fff3d8" stroke="#7d4e44" strokeWidth="1.7"/>
+        <path d="M4 5l14 12L32 5M4 22l9-8m19 8-9-8" fill="none" stroke="#b17967" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
+        <circle cx="18" cy="16" r="2.9" fill="#cb6179"/>
+      </svg>}
       <div className="pet-load-status" aria-live="polite">
         <span className="pet-is-loading">Loading {label}…</span>
         <span className="pet-load-failed">Couldn’t load {label}</span>

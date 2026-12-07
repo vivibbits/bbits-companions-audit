@@ -1,5 +1,7 @@
 import type { PetWorkshopItemManifest } from './workshop/types';
 
+import { TASK_DESK_PROP_MODEL, TASK_DESK_PROP_ICON } from './taskDeskPropModel';
+
 /** Unity definition ids are the stable inventory keys; desktop legacy toys are separate. */
 export type WearSlot = 'head' | 'neck' | 'body' | 'held';
 export type PropBehaviour = 'perch' | 'tunnel' | 'sniff' | 'pose' | 'admire' | 'camera';
@@ -63,7 +65,7 @@ export interface FoodSpec {
 }
 /** The fish treat's food entry (it keeps its legacy item id and its 10-minute cooldown). */
 export const FISH_TREAT_FOOD: FoodSpec = Object.freeze({ fullness: .25, effect: 'none', size: [64, 44] as const });
-export interface ItemSurface { topY: number; halfWidth: number }
+export interface ItemSurface { topY: number; halfWidth: number; halfDepth?: number; centerX?: number }
 const yarn: ToyTuning = { size: 70, restitution: .45, minBounceSpeed: 140, friction: 2.2, spin: 'roll', anchor: [.5, .5] };
 function item(short: string, displayName: string, group: PetItem['group'], behaviour: PetItem['behaviour'], extra: Partial<PetItem> = {}): PetItem {
   const id = `vivi-pet-${short}`;
@@ -78,6 +80,12 @@ function workshopPlace(id: string, displayName: string, behaviour: PropBehaviour
 function workshopWear(id: string, displayName: string, behaviour: WearSlot): PetItem {
   return { id: `workshop-${id}`, displayName, group: 'wear', behaviour, glb: `/pets/workshop/models/${id}.glb`, icon: `/pets/workshop/icons/${id}.png` };
 }
+export const DEV_TASK_DESK_ID = 'dev-task-desk';
+const DEV_TASK_DESK: PetItem = {
+  id: DEV_TASK_DESK_ID, displayName: 'Task Desk', group: 'place', behaviour: 'admire',
+  glb: TASK_DESK_PROP_MODEL, icon: TASK_DESK_PROP_ICON, bounds: [1.4, 1.2, .65],
+  platforms: ['desktop'],
+};
 export const PET_ITEMS: readonly PetItem[] = [
   {
     "id": "desk-yarn",
@@ -399,16 +407,19 @@ export const PET_ITEMS: readonly PetItem[] = [
     "group": "place",
     "behaviour": "admire",
     "glb": "/pets/workshop/models/retro_boombox.glb",
-    "icon": "",
+    "icon": "/pets/workshop/icons/retro_boombox.png",
     "bounds": [
-      1.506,
-      1.276,
-      0.529
+      1.132,
+      1.376,
+      0.735
     ],
     "weight": 1.2,
+    "stackable": true,
+    "footprint": 1.132,
     "surface": {
       "topY": 1.1,
-      "halfWidth": 0.58
+      "halfWidth": 0.58,
+      "halfDepth": 0.26
     },
     "petSurface": {
       "topY": 1.1,
@@ -516,7 +527,9 @@ export const PET_ITEMS: readonly PetItem[] = [
     "weight": 1.5,
     "surface": {
       "topY": 0.5,
-      "halfWidth": 0.25
+      "halfWidth": 0.175,
+      "halfDepth": 0.38,
+      "centerX": 0.115
     },
     "petSurface": {
       "topY": 0.5,
@@ -769,6 +782,7 @@ export function nextPropInstanceId(baseId: string, existingIds: readonly string[
 }
 export function getPetItem(id: string | null | undefined): PetItem | undefined {
   const key = baseItemId(id);
+  if (key === DEV_TASK_DESK_ID && process.env.NODE_ENV === 'development') return DEV_TASK_DESK;
   return PET_ITEMS.find((item) => item.id === key) ?? PET_FOODS.find((item) => item.id === key) ?? extraItems.find((item) => item.id === key);
 }
 /** Screen px per model unit at scale 1: the pet renderer's 28 deg camera at 3.05 m into a 240 px canvas (same as BED_PX_PER_METRE). */
@@ -784,11 +798,39 @@ export function isFishTreat(itemId: string | null | undefined): boolean { return
 export function getItemSurface(id: string | null | undefined): ItemSurface | undefined { return getPetItem(id)?.surface; }
 /** The top a dropped pet can land on, or undefined. */
 export function getItemPetSurface(id: string | null | undefined): ItemSurface | undefined { return getPetItem(id)?.petSurface; }
-/** Whether `itemId` may rest on `supportId`'s surface at all (scale cancels: both are model units). */
+interface StackPose { id: string; size?: number; rotation?: number; rotationX?: number; rotationZ?: number }
+
+/** Scaled half-width of a child's projected footprint, in item metres. */
+export function stackFootprintHalfW(item: StackPose, relativeYaw = item.rotation ?? 0): number {
+  const def = getPetItem(item.id);
+  const a = relativeYaw * Math.PI / 180;
+  const width = def?.footprint ?? def?.bounds?.[0] ?? 0;
+  const depth = def?.bounds?.[2] ?? width;
+  return (Math.abs(Math.cos(a)) * width + Math.abs(Math.sin(a)) * depth) * (item.size ?? 1) / 2;
+}
+
+/** x-offset room, in model metres at support size. Drop and reload must use the same rules. */
+export function stackSupportRoom(item: StackPose, support: StackPose): number | null {
+  const def = getPetItem(item.id);
+  const surface = getItemSurface(support.id);
+  if (!def?.stackable || !surface || item.id === support.id) return null;
+  // A tilted platform isn't a flat landing surface for an upright prop.
+  if ([item.rotationX, item.rotationZ, support.rotationX, support.rotationZ].some(a => Math.abs(a ?? 0) > .5)) return null;
+  const supportSize = support.size ?? 1;
+  const yaw = support.rotation ?? 0;
+  const angle = yaw * Math.PI / 180;
+  const relative = (item.rotation ?? 0) - (surface.halfDepth !== undefined ? yaw : 0);
+  const spareX = surface.halfWidth - stackFootprintHalfW(item, relative) / supportSize;
+  if (spareX < -1e-8) return null;
+  if (surface.halfDepth === undefined) return Math.max(0, spareX); // legacy tops retain their authored 2D band
+  const spareZ = surface.halfDepth - stackFootprintHalfW(item, relative + 90) / supportSize;
+  if (spareZ < -1e-8) return null;
+  const c = Math.abs(Math.cos(angle)); const s = Math.abs(Math.sin(angle));
+  return Math.max(0, Math.min(c < 1e-8 ? Infinity : spareX / c, s < 1e-8 ? Infinity : spareZ / s));
+}
+
 export function itemFitsOnSurface(itemId: string, supportId: string): boolean {
-  const item = getPetItem(itemId);
-  const surface = getItemSurface(supportId);
-  return !!item?.stackable && !!surface && itemId !== supportId && (item.footprint ?? Infinity) <= surface.halfWidth * 2;
+  return stackSupportRoom({ id: itemId }, { id: supportId }) !== null;
 }
 /** Test mode: shared inventory projection plugs in here later (DESKTOP-UNITY-ITEM-BRIDGE-HANDOFF). */
 export function getAvailablePetItems(): readonly PetItem[] { return extraItems.length ? [...PET_ITEMS, ...extraItems] : PET_ITEMS; }

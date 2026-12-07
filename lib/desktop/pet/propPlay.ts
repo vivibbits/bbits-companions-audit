@@ -3,13 +3,13 @@ import { isBoxPropId, isCartPropId } from './petItems';
 import type { WorkAreaRect } from './perch';
 import type { CatDimensions, PetClipName, PetFxEvent, PetGait, PetYawMode } from './petBrain';
 
-export type PropFxKind = 'squash' | 'wobble' | 'jiggle' | 'flash' | 'knock';
+export type PropFxKind = 'squash' | 'wobble' | 'jiggle' | 'flash' | 'knock' | 'nudge';
 
 export interface PropFxEvent {
   id: string;
   kind: PropFxKind;
   seq: number;
-  /** 'knock' only: the side the item tumbles off (away from the pet). */
+  /** 'knock' / 'nudge': movement direction, away from the pet. */
   dir?: -1 | 1;
   /** 'squash' from a dropped pet's contact (BRIEF-I5 section 7): 1 = the I4 hop; higher drops squash harder. */
   strength?: number;
@@ -151,7 +151,7 @@ export function perchSpot(prop: PetPropInput, needPx: number): number | null {
 }
 
 /** Share of swat sessions at a stacked item that knock it off the far side (BRIEF-I5 section 3). */
-export const KNOCK_OFF_CHANCE = 0.25;
+export const KNOCK_OFF_CHANCE = 0.10;
 
 export interface PropPlayScriptContext {
   prop: PetPropInput;
@@ -164,6 +164,8 @@ export interface PropPlayScriptContext {
   allowMushroomNap: boolean;
   poseSide: -1 | 1;
   leadHappyHop?: boolean;
+  /** True only for an owner-directed play request, never idle exploration. */
+  allowDisplacement?: boolean;
   /**
    * Shared items (multi-pet only): another pet already plays here. Tunnel: enter from the end
    * opposite `peerX` and peek `slot` steps further inside. Absent = the solo script, unchanged.
@@ -189,21 +191,24 @@ export function buildPropPlayBeats(ctx: PropPlayScriptContext): { beats: PropBea
 
   if (prop.on) {
     // Stacked item (BRIEF-I5 section 3), played from the floor: look up at it, wiggle, swat up -> it wobbles.
-    // About 1 in 4 sessions the second swat knocks it off the far side; then she looks innocent.
+    // Regular exploration is decorative. Only a deliberate play request can displace a stack.
     const faceItem: -1 | 1 = side === -1 ? 1 : -1;
-    const knock = rng() < KNOCK_OFF_CHANCE;
+    const mayMove = !!ctx.allowDisplacement && !prop.locked;
+    const knock = mayMove && rng() < KNOCK_OFF_CHANCE;
     beats.push({ do: 'go_to', x: cx(prop.x + side * (prop.halfW + 14 * s)), gait: 'trot', approach: true });
     beats.push({ do: 'face', facing: faceItem });
     beats.push({ do: 'play', clip: 'look_around', sec: 1.4, loop: true, yaw: 'three_quarter' });
     beats.push({ do: 'play', clip: 'crouch_wiggle', sec: 1.0, loop: true, yaw: 'profile' });
-    beats.push({ do: 'play', clip: 'swat', yaw: 'profile', propFx: 'wobble', propFxAt: 0.2 });
+    beats.push({ do: 'play', clip: 'swat', yaw: 'profile', ...(!prop.locked ? { propFx: 'wobble', propFxAt: 0.2 } : {}) });
     beats.push({ do: 'play', clip: 'crouch_wiggle', sec: 0.6, loop: true, yaw: 'profile' });
     if (knock) {
       beats.push({ do: 'play', clip: 'swat', yaw: 'profile', propFx: 'knock', propFxAt: 0.25, knockDir: faceItem });
       const innocent: PetClipName = rng() < 0.5 ? 'happy_hop' : 'look_around';
       beats.push({ do: 'play', clip: innocent, sec: innocent === 'look_around' ? 1.6 : undefined, loop: innocent === 'look_around', yaw: 'three_quarter' });
     } else {
-      beats.push({ do: 'play', clip: 'swat', yaw: 'profile', propFx: 'wobble', propFxAt: 0.2 });
+      beats.push({ do: 'play', clip: 'swat', yaw: 'profile', ...(mayMove
+        ? { propFx: 'nudge', propFxAt: 0.2, knockDir: faceItem }
+        : !prop.locked ? { propFx: 'wobble', propFxAt: 0.2 } : {}) });
       beats.push({ do: 'play', clip: 'look_around', sec: 1.2, loop: true, yaw: 'three_quarter' });
     }
     return { beats, side };

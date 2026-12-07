@@ -2,6 +2,7 @@ import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import DeskPetLayer, { type DeskPetLayerProps } from '../components/desk-pet/DeskPetLayer';
+import { AgentTaskDeskAddon } from '../components/desk-pet/AgentTaskDeskAddon';
 import { OrbDial } from '../components/desk-orb/OrbDial';
 import { readOrbPosition, writeOrbPosition } from '../lib/desktop/deskOrb';
 import { useSkin, DECK_SKINS } from '../components/atelier/skins';
@@ -220,6 +221,7 @@ function Desktop() {
     <DeskPetLayer orbRect={{ x: x - SIZE / 2, y: y - SIZE / 2, w: SIZE, h: SIZE, open: open || companionMenuOpen }}
       focusRunning={running} timerPetCall={timerPetCall} orbMenuRequest={orbMenuRequest}
       onOrbMenuVisibility={setCompanionMenuOpen}
+      taskDeskAddon={isTauri() ? <AgentTaskDeskAddon /> : null}
       onOpenCreatorPacks={() => setLibrary(true)}
       onOpenTimerOptions={() => { setMinutes(timer.minutes); setOpen(true); }} />
     {audio && <AudioControls close={() => setAudio(false)} callPet={running ? undefined : callPet} />}

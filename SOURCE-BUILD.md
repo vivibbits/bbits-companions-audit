@@ -6,4 +6,4 @@ On Windows, install Node.js, Rust with the MSVC target, and the standard Tauri W
     npm run preview
     npm run installer
 
-Preview starts a local browser version. Installer builds a native Windows package. The audit build has the same reviewed Companion code paths but is intentionally missing the raw Ash Bed model; it is not a reproducible copy of the official binary. The official v0.1.8 installer is unsigned. Version 0.1.8 can check the public GitHub Releases feed and open the download page. In-app installation requires a signed update and is not available in this release.
+Preview starts a local browser version. Installer builds a native Windows package. The audit build has the same reviewed Companion code paths but is intentionally missing the raw Ash Bed model; it is not a reproducible copy of the official binary. The official v0.1.9 installer is unsigned. Version 0.1.9 can check the public GitHub Releases feed and open the download page. In-app installation requires a signed update and is not available in this release.

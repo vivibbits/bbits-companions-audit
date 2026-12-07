@@ -1,6 +1,8 @@
 import React from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { isRadioAppearancePreviewing, radioPlaybackAppearance, subscribeRadioAppearance } from '../../lib/desktop/pet/radioAppearance';
+import { SignalBloomBeat } from '../../lib/desktop/pet/workshop/signalBloomBeat';
 
 function release(root: THREE.Object3D) {
   const geometries = new Set<THREE.BufferGeometry>();
@@ -20,12 +22,13 @@ function release(root: THREE.Object3D) {
 }
 
 /** Renders the exact placed asset locally. Reuses one scene while the yaw slider moves. */
-export function PlacedItemYawPreview({ url, rotation, rotationX = 0, rotationZ = 0, fallbackSrc }: {
+export function PlacedItemYawPreview({ url, rotation, rotationX = 0, rotationZ = 0, fallbackSrc, radioId }: {
   url: string;
   rotation: number;
   rotationX?: number;
   rotationZ?: number;
   fallbackSrc?: string;
+  radioId?: string;
 }) {
   const canvas = React.useRef<HTMLCanvasElement | null>(null);
   const redraw = React.useRef<(() => void) | null>(null);
@@ -41,7 +44,7 @@ export function PlacedItemYawPreview({ url, rotation, rotationX = 0, rotationZ =
     // A non-WebGL environment keeps the last known item image instead.
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas: surface, alpha: true, antialias: true, powerPreference: 'low-power' });
+      renderer = new THREE.WebGLRenderer({ canvas: surface, alpha: true, antialias: true, stencil: !!radioId, powerPreference: 'low-power' });
     } catch { return; }
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(30, 1, .03, 40);
@@ -61,7 +64,11 @@ export function PlacedItemYawPreview({ url, rotation, rotationX = 0, rotationZ =
     let model: THREE.Object3D | undefined;
     let stopping = false;
     let sizeX = 0, sizeY = 0;
-    const paint = () => {
+    let radio: SignalBloomBeat | null = null;
+    let frameAt = performance.now();
+    let animateUntil = 0;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const paint = (now = performance.now()) => {
       frame.current = 0;
       if (stopping || !model) return;
       const width = Math.max(1, surface.clientWidth), height = Math.max(1, surface.clientHeight);
@@ -77,10 +84,19 @@ export function PlacedItemYawPreview({ url, rotation, rotationX = 0, rotationZ =
       const { rotation: yaw, rotationX: pitch, rotationZ: roll } = angle.current;
       const deg = THREE.MathUtils.degToRad;
       pivot.rotation.set(deg(pitch), deg(yaw), deg(roll), 'YXZ');
+      if (radio && radioId) {
+        const playing = isRadioAppearancePreviewing(radioId, now);
+        if (playing && !reduced.matches) animateUntil = now + 700;
+        radio.tick(THREE.MathUtils.clamp((now-frameAt)/1000,.016,.06), playing, undefined, reduced.matches,
+          radioPlaybackAppearance(radioId, now));
+        frameAt = now;
+      }
       renderer.render(scene, camera);
+      if (now < animateUntil) requestPaint();
     };
     const requestPaint = () => { if (!frame.current) frame.current = requestAnimationFrame(paint); };
     redraw.current = requestPaint;
+    const unsubscribe = radioId ? subscribeRadioAppearance(requestPaint) : undefined;
     let resize: ResizeObserver | undefined;
     if (typeof ResizeObserver !== 'undefined') {
       resize = new ResizeObserver(requestPaint);
@@ -99,6 +115,8 @@ export function PlacedItemYawPreview({ url, rotation, rotationX = 0, rotationZ =
       holder.scale.setScalar(scale);
       holder.position.copy(center).multiplyScalar(-scale);
       pivot.add(holder);
+      if (radioId) radio = SignalBloomBeat.create(model, gltf.animations.find(clip => clip.name === 'Bloom_Open'),
+        renderer.getContext().getContextAttributes()?.stencil ?? false);
       paint();
       setReady(true);
     }, undefined, () => { if (!stopping) setReady(false); });
@@ -107,13 +125,15 @@ export function PlacedItemYawPreview({ url, rotation, rotationX = 0, rotationZ =
       stopping = true;
       redraw.current = null;
       resize?.disconnect();
+      unsubscribe?.();
       if (frame.current) cancelAnimationFrame(frame.current);
       frame.current = 0;
+      radio?.dispose();
       if (model) release(model);
       // The canvas can be reused by React Strict Mode on the next effect pass.
       renderer.dispose();
     };
-  }, [url]);
+  }, [url, radioId]);
 
   React.useEffect(() => { redraw.current?.(); }, [rotation, rotationX, rotationZ]);
 

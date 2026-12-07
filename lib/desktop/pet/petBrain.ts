@@ -400,6 +400,8 @@ export interface PetBrainInput {
 }
 
 export interface PetBrainOutput {
+  /** Optional character-specific awake seated pose; generic pets keep their existing idle. */
+  seated?: boolean;
   previewTimeSec?: number;
   /** Y-axis rotation of the placed bed, supplied by the overlay for rendering. */
   supportYawDeg?: number;
@@ -1911,6 +1913,7 @@ function buildOutput(
     yawMode,
     clip,
     loop,
+    ...(state.mode === 'sit' ? { seated: true } : {}),
     fx,
     socialBeatDone: state.socialBeatDone,
     socialClipToken: state.mode === 'social'
@@ -2560,6 +2563,7 @@ function startPropPlay(
     allowMushroomNap,
     poseSide,
     leadHappyHop,
+    allowDisplacement: forced && !input.settings.quiet && (!needsEnabled(input.settings) || state.energy >= .35),
     ...(tunnelPeer ? { peerX: tunnelPeer.x, slot: posePeers.length } : {}),
   });
   if (!beats.length) return false;

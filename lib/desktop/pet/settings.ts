@@ -1,4 +1,4 @@
-import { baseItemId, getItemSurface, getPetItem, isCustomizableWearId, itemFitsOnSurface, ITEM_PX_PER_UNIT, type WearSlot } from './petItems';
+import { baseItemId, getItemSurface, getPetItem, isBoomboxPropId, isCustomizableWearId, stackFootprintHalfW, stackSupportRoom, ITEM_PX_PER_UNIT, type WearSlot } from './petItems';
 import { isValidKeycapSoundProfile, sanitizeHexColor, type KeycapSoundProfileId } from './keycapAudio';
 import React from 'react';
 import { isAvailablePetKind, type PetKind } from './petKinds';
@@ -403,6 +403,9 @@ export interface PlacedProp extends ItemPlacementTuning {
   y: number;
   on?: string;
   dx?: number;
+  locked?: boolean;
+  /** Floating radio is a user placement, not a floor/surface attachment. */
+  hovering?: boolean;
   size?: number;
   capColor?: string;
   switchColor?: string;
@@ -453,12 +456,15 @@ export function sanitizeProps(raw: unknown): PlacedProp[] {
   for (const p of raw) {
     if (!p || typeof p !== 'object' || getPetItem(p.id)?.group !== 'place' || listed.some((v) => v.id === p.id)) continue;
     const hasXY = finite(p.x) && finite(p.y);
-    const on = typeof p.on === 'string' && p.on !== p.id ? p.on : undefined;
+    const hovering = isBoomboxPropId(p.id) && p.hovering === true;
+    const on = !hovering && typeof p.on === 'string' && p.on !== p.id ? p.on : undefined;
     if (!hasXY && !on) continue;
     listed.push({
       id: p.id,
       ...(hasXY ? { x: p.x, y: p.y } : {}),
       ...(on ? { on, dx: finite(p.dx) ? p.dx : 0 } : {}),
+      ...(p.locked === true ? { locked: true } : {}),
+      ...(hovering ? { hovering: true } : {}),
       ...optSize((p as Partial<PlacedProp>).size),
       ...optPropMeta(p as Partial<PlacedProp>),
     });
@@ -466,21 +472,21 @@ export function sanitizeProps(raw: unknown): PlacedProp[] {
   const out: PlacedProp[] = [];
   const used = new Map<string, [number, number][]>();
   for (const p of listed) {
-    const extraObj = { ...(p.size !== undefined ? { size: p.size } : {}), ...optPropMeta(p) };
-    const support = p.on ? listed.find((s) => s.id === p.on && !s.on && finite(s.x) && finite(s.y)) : undefined;
-    const surface = support ? getItemSurface(support.id) : undefined;
-    if (p.on && support && surface && itemFitsOnSurface(p.id, support.id)) {
+    const extraObj = { ...(p.size !== undefined ? { size: p.size } : {}), ...(p.locked ? { locked: true } : {}), ...(p.hovering ? { hovering: true } : {}), ...optPropMeta(p) };
+    const support = p.on ? listed.find((s) => s.id === p.on && !s.on && !s.hovering && finite(s.x) && finite(s.y)) : undefined;
+    const roomInM = support ? stackSupportRoom(p, support) : null;
+    if (p.on && support && roomInM !== null) {
       const supportSize = support.size ?? 1;
-      const itemSize = p.size ?? 1;
-      // dx is in px at scale 1 of the support (scale * supportSize = 1), so item footprint scales by itemSize / supportSize.
-      const half = (getPetItem(p.id)!.footprint ?? 0) / 2 * ITEM_PX_PER_UNIT * (itemSize / supportSize);
-      const room = surface.halfWidth * ITEM_PX_PER_UNIT - half;
+      // dx is integer pixels at the support's scale. Limit rounding to the actual fit interval.
+      const half = stackFootprintHalfW(p) * ITEM_PX_PER_UNIT / supportSize;
+      const room = Math.floor(roomInM * ITEM_PX_PER_UNIT + 1e-8);
       if (room >= 0) {
-        const dx = Math.round(Math.min(room, Math.max(-room, p.dx ?? 0)));
+        const dx = Math.min(room, Math.max(-room, Math.round(p.dx ?? 0)));
         const spans = used.get(support.id) ?? [];
         if (spans.every(([a, b]) => dx + half <= a || dx - half >= b)) {
           used.set(support.id, [...spans, [dx - half, dx + half]]);
-          out.push({ id: p.id, x: Math.round(finite(p.x) ? p.x : support.x! + dx * supportSize), y: Math.round(support.y!), on: support.id, dx, ...extraObj });
+          const centerX = (getItemSurface(support.id)?.centerX ?? 0) * Math.cos((support.rotation ?? 0) * Math.PI / 180);
+          out.push({ id: p.id, x: Math.round(finite(p.x) ? p.x : support.x! + (dx + centerX * ITEM_PX_PER_UNIT) * supportSize), y: Math.round(support.y!), on: support.id, dx, ...extraObj });
           continue;
         }
       }

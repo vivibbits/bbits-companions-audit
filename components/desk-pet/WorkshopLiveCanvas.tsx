@@ -6,7 +6,7 @@ import {
   BED_SNAPSHOT_PPM,
   BED_VIEW_PITCH_DEG,
 } from '../../lib/desktop/pet/beds';
-import { getPetItem, isBoxPropId, isCartPropId, isHolidayTreePropId, isKeycapPropId } from '../../lib/desktop/pet/petItems';
+import { getPetItem, isBoomboxPropId, isBoxPropId, isCartPropId, isHolidayTreePropId, isKeycapPropId } from '../../lib/desktop/pet/petItems';
 import type { BoxTextureId, PropFacing, TreeDecorConfig } from '../../lib/desktop/pet/settings';
 import {
   DEFAULT_KEYCAP_CAP_COLOR,
@@ -20,6 +20,9 @@ import { propModelSpec, propSnapshotCrop } from '../../lib/desktop/pet/placedPro
 import type { PropFxKind } from '../../lib/desktop/pet/propPlay';
 import type { ToyState } from '../../lib/desktop/pet/toys';
 import { SmartObjectInstance, loadWorkshopFromUrl } from '../../lib/desktop/pet/workshop';
+import { radioPlaybackAppearance, isRadioAppearancePreviewing } from '../../lib/desktop/pet/radioAppearance';
+import { SignalBloomBeat } from '../../lib/desktop/pet/workshop/signalBloomBeat';
+import { acquireSignalBloomMeter } from '../../lib/desktop/pet/signalBloomMeter';
 
 export interface PropFxSignal {
   seq: number;
@@ -40,12 +43,13 @@ function addOverlayLights(scene: THREE.Scene): void {
   scene.add(rim);
 }
 
-function createTransparentRenderer(canvas: HTMLCanvasElement, w: number, h: number): THREE.WebGLRenderer | null {
+function createTransparentRenderer(canvas: HTMLCanvasElement, w: number, h: number, stencil = false): THREE.WebGLRenderer | null {
   try {
     const renderer = new THREE.WebGLRenderer({
       canvas,
       alpha: true,
       antialias: true,
+      stencil,
       powerPreference: 'low-power',
     });
     renderer.setPixelRatio(Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 1.5));
@@ -77,6 +81,7 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
   height: number;
   hidden: boolean;
   interacting?: boolean;
+  radioPlaying?: boolean;
   manualPressed?: boolean;
   capColor?: string;
   switchColor?: string;
@@ -99,6 +104,7 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
   height,
   hidden,
   interacting = false,
+  radioPlaying = false,
   manualPressed = false,
   capColor,
   switchColor,
@@ -118,6 +124,8 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
 }, ref) => {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const instanceRef = React.useRef<SmartObjectInstance | null>(null);
+  const radioPlayingRef = React.useRef(radioPlaying);
+  radioPlayingRef.current = radioPlaying;
   const renderNowRef = React.useRef<(() => void) | null>(null);
   const lastSeqRef = React.useRef(0);
   const lastKeycapDownMsRef = React.useRef(0);
@@ -276,6 +284,8 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
     let rafId = 0;
     let renderer: THREE.WebGLRenderer | null = null;
     let instance: SmartObjectInstance | null = null;
+    let radio: SignalBloomBeat | null = null;
+    let radioMeter: ReturnType<typeof acquireSignalBloomMeter> | null = null;
 
     (async () => {
       try {
@@ -287,7 +297,7 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
 
         const spec = propModelSpec(id);
         const crop = propSnapshotCrop(id, rotationRef.current, rotationXRef.current, rotationZRef.current);
-        renderer = createTransparentRenderer(canvas, crop.w, crop.h);
+        renderer = createTransparentRenderer(canvas, crop.w, crop.h, isBoomboxPropId(id));
         if (!renderer) {
           new SmartObjectInstance(id, asset).dispose();
           return;
@@ -332,6 +342,12 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
         };
 
         instance = new SmartObjectInstance(id, asset);
+        if (isBoomboxPropId(id)) {
+          radio = SignalBloomBeat.create(asset.modelRoot, asset.clips.get('Bloom_Open'),
+            renderer.getContext().getContextAttributes()?.stencil ?? false);
+          if (radio) radioMeter = acquireSignalBloomMeter();
+        }
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
         // Preserve spec.widthM scale (SmartObjectInstance.update reads manifest.placement.defaultScale)
         instance.manifest.placement.defaultScale = spec.widthM;
         if (isKeycapPropId(id)) {
@@ -379,6 +395,11 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
           const dt = Math.min(0.05, (nowMs - lastMs) / 1000);
           lastMs = nowMs;
           instance!.update(dt, 0, 0);
+          if (radio) {
+            const playing = radioPlayingRef.current;
+            radio.tick(dt, playing || isRadioAppearancePreviewing(id, nowMs),
+              radioMeter?.read(nowMs, playing && !reduce.matches), reduce.matches, radioPlaybackAppearance(id, nowMs));
+          }
           render();
         };
         instance.update(0.016, 0, 0);
@@ -394,6 +415,8 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
       if (rafId) cancelAnimationFrame(rafId);
       renderNowRef.current = null;
       instanceRef.current = null;
+      radioMeter?.close();
+      radio?.dispose();
       instance?.dispose();
       renderer?.dispose();
     };

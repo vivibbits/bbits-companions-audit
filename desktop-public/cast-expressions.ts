@@ -16,6 +16,13 @@ export function companionExpressions(textureNames: ActingTextures): CreatorPetVi
     clips: {
       pet_head: clip(happy), pet_chin: clip(relaxed), pet_back: clip(relaxed), happy_hop: clip(happy),
       social_cheek_rub: clip(relaxed), social_groom_other: clip(relaxed),
+      eat: [{ t: 0, face: open }, { t: .46, face: happy }, { t: .86, face: relaxed }],
+      groom: clip(relaxed), scratch_ear: clip(relaxed), stretch: clip(relaxed), social_receive: clip(relaxed),
+      social_nose_touch: [{ t: 0, face: open }, { t: .82, face: happy }, { t: 1.9, face: open }],
+      social_play_roll: clip(happy), flop: clip(relaxed),
+      swat: [{ t: 0, face: open }, { t: .31, face: happy }],
+      land: [{ t: 0, face: startled }, { t: .28, face: open }],
+      pounce: [{ t: 0, face: open }, { t: .46, face: happy }],
       held: clip(annoyed), boop: clip(startled), social_startle_jump: clip(startled),
       lie_down: [{ t: 0, face: has('face_yawn') ? 'face_yawn' : 'face_half' }, { t: 1.05, face: 'face_sleep' }],
       sleep: clip('face_sleep'),

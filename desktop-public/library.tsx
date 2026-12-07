@@ -10,6 +10,7 @@ import { configureLocalPetInventory, unlockPetItem } from '../lib/desktop/pet/sh
 import { DESK_PET_SETTINGS_KEY, readDeskPetSettings, writeDeskPetSettings, type PlacedProp } from '../lib/desktop/pet/settings';
 import { registerImportedPetVoices, type PetVoiceId } from '../lib/desktop/pet/petSound';
 import { registerPublicCast } from './public-cast';
+import characterSelection from './public-character-selection.json';
 import { PublicLoadoutExport } from './loadout-export';
 import { migrateLegacyCompanion } from './legacy-upgrade';
 
@@ -191,7 +192,7 @@ export async function preparePublicAssets(): Promise<void> {
   configureLocalPetInventory();
   for (const item of PET_ITEM_CATALOG) unlockPetItem(item.id);
   setAvailablePetKinds(['little-vivi']);
-  registerPublicCast();
+  registerPublicCast(characterSelection.characterIds);
   registerImportedPetVoices('doro', {});
   for (const entry of await assetTransaction('readonly', store => store.getAll()) as AssetRecord[]) {
     try { activate(entry, await prepareAsset(entry)); }
@@ -218,6 +219,12 @@ export async function preparePublicAssets(): Promise<void> {
       writeDeskPetSettings({ ...settings, ...(!hasLocalSettings ? preferences : {}), pets: restored });
     },
   });
+  // Apply the starter only on a fresh install, after giving legacy saves priority.
+  const starter = characterSelection.defaultCharacterId === 'little-vivi'
+    ? 'little-vivi' : 'creator-lifequest-' + characterSelection.defaultCharacterId;
+  if (!localStorage.getItem(DESK_PET_SETTINGS_KEY) && isAvailablePetKind(starter)) {
+    writeDeskPetSettings({ ...readDeskPetSettings(), pets: [{ id: 'pet-1', kind: starter }] });
+  }
 }
 
 export function PublicLibrary({ close, updates }: { close: () => void; updates: CompanionUpdateState }) {
