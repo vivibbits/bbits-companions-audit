@@ -1,0 +1,3458 @@
+/**
+ * DeskOrb — the floating desktop widget.
+ *
+ * DIRECTION CONTRACT (seed 374c7d04)
+ * THESIS: the desktop companion is a printed nursery tag, not a glowing
+ *   assistant sphere. It refuses the translucent-glass-with-neon-rim
+ *   arrangement every AI overlay ships.
+ * OWN-WORLD: kraft packet stock under chromolitho inks — viridian, vermilion,
+ *   chrome yellow — with black keyline frames, Anton wood-type lettering,
+ *   Archivo tabular figures and rubber-stamp marks. Opaque paper with a real
+ *   contact shadow: no glass, no blur, no gradient bloom.
+ * STORY: an object is resting on the desk holding one task; the visitor presses
+ *   start, works, and a struck date records that it happened.
+ * FIRST VIEWPORT: a kraft disc at the drag position — tabular timer at centre,
+ *   quest name beneath it in caps, a tick-marked printed rim carrying a
+ *   vermilion session arc, controls and a state stamp on the face.
+ * FORM: seed packet and specimen label; candidate 5 of 7; seed key 374c7d04.
+ * FINISH: unreviewed and undocumented is unfinished; this build ends with the
+ *   finish review, the verdict, and DESIGN.md
+ *
+ * THE ONE RULE THIS FILE EXISTS TO KEEP: the widget sits on top of the user's
+ * real desktop, so it must read as a solid printed object resting there. That
+ * means OPAQUE stock and a contact shadow. Translucency, backdrop-filter and
+ * glow are what made the previous version read as a browser panel pasted over
+ * the screen; nothing here may reintroduce them.
+ *
+ * INK DISCIPLINE: vermilion and chrome yellow are inks you STAMP WITH. They
+ * fill marks; they never set small text on kraft, where they fall under 3:1.
+ * Text is printing black, secondary text is a browned black tinted from the
+ * stock, and any word sitting on a vermilion or viridian fill is paper-white.
+ *
+ * NEVER HUE ALONE: state is carried by shape as well as ink — a struck tick, a
+ * filled square, a rule, a word — because the palette is red/green and the
+ * product's accessibility commitment forbids hue-only signals.
+ *
+ * MOTION RULE: opening and closing animate `transform` and `opacity` only, on
+ * elements that are already mounted. Anything that mounts on open costs a
+ * layout pass, a paint and a keyframe start in the same frame, which is what
+ * makes a fan look like it snaps rather than blooms.
+ *
+ * The overlay window is click-through except where `.tauri-interactive` is set,
+ * so every element that must receive a click carries that class while it is
+ * actually reachable — and drops it when hidden, or Rust would keep the window
+ * clickable over an invisible button.
+ */
+
+/* The overlay window is transparent; the document has to be too, or the widget
+   arrives as a black rectangle pasted over the desktop. Scoped to the class the
+   orb window sets so no other route is affected. */
+html.deskorb-window,
+html.deskorb-window body,
+html.deskorb-window #__next {
+  background: transparent !important;
+  overflow: hidden;
+}
+
+/* The OS window is visible from creation (native drag-and-drop on Windows
+   never registers for a window built visible:false and shown later — see the
+   comment above the `positioned` state in pages/window/orb.tsx). Content is
+   what stays hidden until it has actually been placed across the monitors,
+   so a launch never flashes the orb at its fallback centred position first.
+   No transition: the old hide/show swap was instant too. */
+html.deskorb-window:not(.deskorb-positioned) .deskorb-stage {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.deskorb-stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  /* Empty space belongs to the desktop underneath. */
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+
+  /* ---- the stock ---- */
+  --sk-pk-kraft:var(--sk-bg);
+  --sk-pk-kraft-lit:var(--sk-surface-raised);
+  --sk-pk-kraft-deep:var(--sk-bg);
+  --sk-pk-paper:var(--sk-surface);
+
+  /* Channels for the two stocks, so a wash (paper at partial alpha over the
+     kraft, ink at partial alpha for a hairline) can follow the chosen skin
+     instead of being frozen to the seed-packet literals. */
+
+
+
+  /* ---- the inks ---- */
+  --sk-pk-ink:var(--sk-ink);
+  --sk-pk-ink-soft:var(--sk-ink-soft);
+  --sk-pk-green:var(--sk-success);
+  --sk-pk-green-ink:var(--sk-ink);
+  --sk-pk-red:var(--sk-danger);
+  /* One ink, three densities — the way a heavier laydown prints darker. The
+     bright vermilion is only ever a FILL with paper-white on top (4.67:1). A
+     mark drawn straight onto kraft needs the deeper mix to clear 3:1, and any
+     word set in red on kraft needs the deepest to clear 4.5:1. */
+  --sk-pk-red-deep:var(--sk-danger);
+  --sk-pk-red-ink:var(--sk-ink);
+  /* Pressed-ink hover: one step heavier, the way a stamp re-inked prints. */
+  --sk-pk-red-hover:var(--sk-danger);
+  --sk-pk-yellow:var(--sk-warn);
+
+  /* Hairlines are ink held back, never gray. */
+  --sk-pk-rule:var(--sk-line);
+  --sk-pk-rule-soft:var(--sk-line);
+
+  /* Laid stock: two passes of very low-alpha ruling, so the surface catches
+     light like paper instead of reading as flat fill. */
+  --sk-pk-grain:var(--sk-grain);
+
+  /* Objects rest on the desk: an offset and a soft blur, never a halo. */
+  --sk-pk-lift:var(--sk-shadow-2);
+  --sk-pk-lift-high:var(--sk-shadow-2);
+
+  /* ---- structure ---- */
+  /* Printed matter is cut, not rounded; `full` is only for genuinely circular
+     objects like the dial. These exist so surfaces rendered on the overlay —
+     the stickies — can be authored against tokens instead of literals. */
+  --sk-pk-radius:var(--sk-radius-m);
+  --sk-pk-radius-sm:var(--sk-radius-s);
+  --sk-pk-keyline:1.5px;
+  --sk-pk-touch:44px;
+
+  /* ---- lettering ---- */
+  --sk-pk-font-body:var(--sk-font-body);
+  --sk-pk-font-label:var(--sk-font-display);
+  --sk-pk-display-weight:400;
+  --sk-pk-label-weight:400;
+
+  /* ---- motion ---- */
+  /* A stamp lands and stops; nothing here springs back. */
+  --sk-pk-ease:cubic-bezier(0.2, 0.8, 0.2, 1);
+  --sk-pk-dur-fast:120ms;
+  /* A slip lying on the packet, not on the desk: a much shorter throw. */
+  --sk-pk-lift-card:var(--sk-shadow-2);
+  --sk-pk-lift-card-hover:var(--sk-shadow-2);
+
+  --sk-orb-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  font-family:var(--sk-font-body);
+  font-feature-settings: 'tnum' 1;
+}
+
+/* ---------------------------------------------------------------------------
+   ALTERNATE STOCKS
+   The orb ships one world — kraft under chromolitho inks — and these do not
+   replace it, they re-stock it. Every rule above is written against `--pk-*`,
+   so a skin is a palette swap and nothing else: still opaque stock, still a
+   contact shadow, still a keyline frame. No glass, no blur, no bloom; the one
+   rule this file exists to keep survives the swap.
+
+   The values are the Command Deck's own skins, so the orb, the Deck, and the
+   Note Desk are the same object under three different lights.
+   --------------------------------------------------------------------------- */
+
+/* ATELIER LIGHT — drafting paper, blueprint blue, a red correction mark. */
+
+.deskorb-stage[data-skin="cozy-paper"] {
+  color-scheme: light;
+
+  --sk-pk-kraft:var(--sk-bg);
+  --sk-pk-kraft-lit:var(--sk-surface-raised);
+  --sk-pk-kraft-deep:var(--sk-bg);
+  --sk-pk-paper:var(--sk-surface);
+
+
+  --sk-pk-ink:var(--sk-ink);
+
+  --sk-pk-ink-soft:var(--sk-ink-soft);
+
+  /* Structural ink: the blueprint line. */
+  --sk-pk-green:var(--sk-success);
+  --sk-pk-green-ink:var(--sk-ink);
+  /* The correction mark, in the same three densities as the vermilion. */
+  --sk-pk-red:var(--sk-danger);
+  --sk-pk-red-deep:var(--sk-danger);
+  --sk-pk-red-ink:var(--sk-ink);
+  --sk-pk-red-hover:var(--sk-danger);
+  --sk-pk-yellow:var(--sk-warn);
+
+  --sk-pk-rule:var(--sk-line);
+  --sk-pk-rule-soft:var(--sk-line);
+  --sk-pk-grain:var(--sk-grain);
+
+  --sk-pk-lift:var(--sk-shadow-2);
+  --sk-pk-lift-high:var(--sk-shadow-2);
+  --sk-pk-lift-card:var(--sk-shadow-2);
+  --sk-pk-lift-card-hover:var(--sk-shadow-2);
+}
+
+/* ATELIER DARK — the same drafting table under a lamp. The stocks invert, so
+   `--sk-pk-paper` is now the dark plate: it stays the colour that sits ON a bright
+   fill, which is exactly what the contrast rule needs it to be. */
+
+.deskorb-stage[data-skin="starlight-voyage"],
+.deskorb-stage[data-skin="field-protocol"] {
+  color-scheme: dark;
+
+  --sk-pk-kraft:var(--sk-bg);
+  --sk-pk-kraft-lit:var(--sk-surface-raised);
+  --sk-pk-kraft-deep:var(--sk-bg);
+  --sk-pk-paper:var(--sk-surface);
+
+
+  --sk-pk-ink:var(--sk-ink);
+
+  --sk-pk-ink-soft:var(--sk-ink-soft);
+
+  --sk-pk-green:var(--sk-success);
+  --sk-pk-green-ink:var(--sk-ink);
+  --sk-pk-red:var(--sk-danger);
+  --sk-pk-red-deep:var(--sk-danger);
+  --sk-pk-red-ink:var(--sk-ink);
+  --sk-pk-red-hover:var(--sk-danger);
+  --sk-pk-yellow:var(--sk-warn);
+
+  --sk-pk-rule:var(--sk-line);
+  --sk-pk-rule-soft:var(--sk-line);
+  --sk-pk-grain:var(--sk-grain);
+
+  --sk-pk-lift:var(--sk-shadow-2);
+  --sk-pk-lift-high:var(--sk-shadow-2);
+  --sk-pk-lift-card:var(--sk-shadow-2);
+  --sk-pk-lift-card-hover:var(--sk-shadow-2);
+}
+
+/* The stock picker in the settings panel. Three swatches, the current one
+   struck — the same shape language as the rest of the panel. */
+.deskorb-stock-picker { display: grid; gap: 6px; }
+.deskorb-audio-field-label { color: var(--sk-pk-ink-soft); font-size: 11px; font-weight: 600; }
+.deskorb-stock-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.deskorb-stock-option {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  border: var(--sk-pk-keyline) solid var(--sk-pk-rule-soft);
+  border-radius:var(--sk-pk-radius);
+  background: var(--sk-pk-kraft-lit);
+  padding: 7px 5px;
+  color: var(--sk-pk-ink-soft);
+  font-family:var(--sk-font-body);
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.deskorb-stock-option:hover { border-color: var(--sk-pk-rule); color: var(--sk-pk-ink); }
+.deskorb-stock-option[aria-checked="true"] {
+  border-color: var(--sk-pk-ink);
+  background: var(--sk-pk-paper);
+  color: var(--sk-pk-ink);
+}
+.deskorb-stock-swatch { display: flex; width: 100%; height: 14px; border: 1px solid var(--sk-pk-rule); border-radius:var(--sk-pk-radius-sm); overflow: hidden; }
+.deskorb-stock-swatch i { flex: 1; }
+.deskorb-stock-swatch i:first-child { flex: 2; }
+
+.deskorb-interactive {
+  pointer-events: auto;
+}
+
+/* Release correction settling: left/top coordinates transition smoothly when dropping after a drag */
+.deskorb-stage.is-settling .deskorb-dial {
+  transition: box-shadow 200ms ease, transform 200ms var(--sk-orb-ease), left 300ms var(--sk-orb-ease), top 300ms var(--sk-orb-ease);
+}
+
+.deskorb-stage.is-settling .deskorb-satellite {
+  transition:
+    left 300ms var(--sk-orb-ease),
+    top 300ms var(--sk-orb-ease),
+    transform 340ms var(--sk-orb-ease),
+    opacity 200ms ease;
+}
+
+.deskorb-stage.is-settling .deskorb-panel {
+  transition:
+    left 300ms var(--sk-orb-ease),
+    top 300ms var(--sk-orb-ease),
+    transform 340ms var(--sk-orb-ease),
+    opacity 220ms ease;
+}
+
+.deskorb-stage.is-settling .deskorb-sticky {
+  transition: left 300ms var(--sk-orb-ease), top 300ms var(--sk-orb-ease);
+}
+
+/* Full-stage catcher used only while dragging: the click-through tracker polls
+   on a timer, and without this the window can turn click-through mid-drag when
+   the cursor outruns the poll, dropping the orb. */
+.deskorb-dragshield {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: grabbing;
+}
+
+/* A transparent always-on-top window that renders nothing is indistinguishable
+   from a broken app, so the blocked states get a visible card. */
+.deskorb-notice {
+  position: absolute;
+  top: 24px;
+  right: 24px;
+  max-width: 260px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background-color: var(--sk-pk-kraft);
+  background-image: var(--sk-pk-grain);
+  color: var(--sk-pk-ink);
+  box-shadow:var(--sk-shadow-1);
+}
+
+.deskorb-notice-body {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sk-pk-ink-soft);
+}
+
+/* ------------------------------------------------------------------ the dial */
+
+/* The tag itself: a punched kraft disc, printed both sides, lying on the desk. */
+.deskorb-dial {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius:var(--sk-radius-pill);
+  background-color: var(--sk-pk-kraft);
+  background-image: var(--sk-pk-grain);
+  border: 1.5px solid var(--sk-pk-ink);
+  box-shadow:var(--sk-shadow-1);
+  cursor: grab;
+  transition: box-shadow 200ms ease, transform 200ms var(--sk-orb-ease);
+}
+
+/* The inner keyline — the second rule every printed packet frame carries. */
+.deskorb-dial::before {
+  content: "";
+  position: absolute;
+  inset: 9px;
+  border: 1px solid var(--sk-pk-rule-soft);
+  border-radius:var(--sk-radius-pill);
+  pointer-events: none;
+}
+
+.deskorb-dial:active {
+  cursor: grabbing;
+}
+
+.deskorb-dial.is-dragging {
+  box-shadow:var(--sk-shadow-1);
+  transform: scale(1.012);
+}
+
+/* A file dragged in from outside is hovering the orb — this is a distinct
+   affordance from is-dragging (the orb's own reposition gesture), so it reads
+   as "drop this here" rather than "the orb is moving." Green because that is
+   the one existing accept/affirm colour in this palette. */
+.deskorb-dial.is-drop-ready {
+  box-shadow:var(--sk-shadow-1);
+  outline: 2px dashed var(--sk-pk-green);
+  outline-offset: 4px;
+  transform: scale(1.04);
+  animation: deskorb-drop-ready-pulse 1.1s var(--sk-pk-ease) infinite;
+}
+
+@keyframes deskorb-drop-ready-pulse {
+  0%, 100% { outline-offset: 3px; }
+  50% { outline-offset: 7px; }
+}
+
+.deskorb-dial:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 3px;
+}
+
+/* The rim scale. The track is printed graduation ticks, not a groove, and the
+   session arc is a solid band of vermilion struck over them. */
+.deskorb-ring {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: rotate(-90deg);
+}
+
+.deskorb-ring-track {
+  fill: none;
+  stroke: var(--sk-pk-ink);
+  stroke-opacity: 0.42;
+  /* Graduations, one per notch of the scale. */
+  stroke-dasharray: 1.5 6.5;
+  stroke-linecap: butt;
+}
+
+.deskorb-ring-value {
+  fill: none;
+  /* Drawn straight onto the kraft rim, so it uses the deeper mix: 3.5:1. */
+  stroke: var(--sk-pk-red-deep);
+  /* Butt caps: a printed band ends where the measure ends. */
+  stroke-linecap: butt;
+  transition: stroke-dashoffset 900ms linear, stroke 300ms ease;
+}
+
+/* Paused is not a lesser red — it is a band of plain ink. What separates it
+   from the scale underneath is that it is SOLID where the track is dashed, so
+   it must stay heavier than the graduations (0.42) or the session's progress
+   disappears into its own ruler the moment the timer stops. */
+.deskorb-ring-value.is-idle {
+  stroke: var(--sk-pk-ink);
+  stroke-opacity: 0.68;
+}
+
+.deskorb-inner-disk {
+  position: absolute;
+  inset: 12px;
+  border-radius: var(--sk-radius-pill);
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.deskorb-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  /* The face is a label, not a target — only the controls inside it take clicks. */
+  pointer-events: none;
+}
+
+.deskorb-time-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.deskorb-time {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  max-width: 100%;
+  padding-inline: 0.08em;
+  overflow: hidden;
+  /* The clock is display-only. Keep the pointer on the actual controls below
+     so it never advertises a help action that does not exist. */
+  pointer-events: none;
+  cursor: default;
+  font-family: var(--sk-font-body);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  color: var(--sk-pk-ink);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  white-space: nowrap;
+}
+
+.deskorb-time-digit {
+  display: inline-block;
+  flex: 0 0 0.62em;
+  width: 0.62em;
+  text-align: center;
+}
+
+.deskorb-time-colon {
+  display: inline-block;
+  flex: 0 0 0.28em;
+  width: 0.28em;
+  text-align: center;
+}
+
+/* The variety name, set the way a packet sets it. */
+.deskorb-quest {
+  /* The face carries the real width; anything percentage-based here resolves
+     against a max-content parent and truncates nothing. */
+  max-width: 100%;
+  margin-top: 3px;
+  overflow: hidden;
+  font-family:var(--sk-font-body);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sk-pk-ink-soft);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deskorb-controls {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  pointer-events: auto;
+}
+
+/* The state mark, struck rather than typeset: running is a laid vermilion
+   stamp, paused is the same stamp still in outline. The word is the signal;
+   the ink only agrees with it. */
+.deskorb-label {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 6px 1px;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: transparent;
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+}
+
+.deskorb-label.is-live,
+.deskorb-label.is-done {
+  border-color: var(--sk-pk-red);
+  background: var(--sk-pk-red);
+  color: var(--sk-pk-paper);
+}
+
+button.deskorb-label.is-done,
+.deskorb-label.is-done.is-interactive {
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background 150ms ease, border-color 150ms ease, transform 120ms ease;
+}
+
+button.deskorb-label.is-done:hover,
+.deskorb-label.is-done.is-interactive:hover {
+  background: var(--sk-pk-red-hover);
+  border-color: var(--sk-pk-red-hover);
+  transform: rotate(-3deg) scale(1.05);
+}
+
+button.deskorb-label.is-done:focus-visible,
+.deskorb-label.is-done.is-interactive:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+.deskorb-control {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-pill);
+  background: var(--sk-pk-kraft-lit);
+  color: var(--sk-pk-ink);
+  cursor: pointer;
+  transition: background 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+.deskorb-control:hover {
+  background: var(--sk-pk-paper);
+}
+
+.deskorb-control:active {
+  transform: translateY(1px);
+}
+
+.deskorb-control.is-primary {
+  background: var(--sk-pk-green);
+  color: var(--sk-pk-paper);
+}
+
+.deskorb-control.is-primary:hover {
+  background: var(--sk-pk-green-ink);
+}
+
+/* Continuing is a labelled action, not a glyph: at the end of a block the user
+   is deciding whether to carry on, and a bare icon makes them guess. It is the
+   one inked control on the face, sized to keep the row inside the tag. */
+.deskorb-control.is-continue {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  padding: 0 10px;
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-red);
+  color: var(--sk-pk-paper);
+  font-family:var(--sk-font-body);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.deskorb-control.is-continue:hover {
+  background: var(--sk-pk-red-hover);
+}
+
+.deskorb-control:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------- the companion */
+
+.deskorb-companion {
+  position: absolute;
+  z-index: 6;
+  pointer-events: none;
+  /* Perched on the rim: the sprite's feet meet the top of the dial. */
+  transform-origin: 50% 100%;
+  filter:var(--sk-deco-shadow);
+  animation: deskorb-breathe 4.2s ease-in-out infinite;
+  /* Held on its own compositor layer. This animation never stops, and the orb
+     window is a transparent always-on-top surface spanning every monitor's work
+     area — so without promotion each breath re-rasterises the drop-shadow and
+     forces the desktop compositor to redo the region beneath the whole overlay.
+     Promoted, the shadow is rasterised once and the loop is a GPU transform on a
+     ~80px layer. Deliberately NOT `contain: paint` — the drop-shadow reaches
+     outside the sprite's box and would be clipped. */
+  will-change: transform;
+}
+
+@keyframes deskorb-breathe {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-2px) scale(1.008);
+  }
+}
+
+/* ------------------------------------------------------------- the satellites */
+
+/* Dotted sowing lines. Ink with a paper halo, so the line survives both a black
+   editor and a bright wallpaper underneath. */
+.deskorb-spoke {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  filter:var(--sk-deco-shadow);
+}
+
+.deskorb-spoke.is-open {
+  opacity: 1;
+  transition: opacity 260ms ease 120ms;
+}
+
+.deskorb-spoke line {
+  stroke: var(--sk-pk-ink);
+  stroke-opacity: 0.55;
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+}
+
+.deskorb-satellite {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--sk-pk-ink);
+  cursor: pointer;
+
+  /* Closed: tucked at the orb's centre, invisible and untouchable. `--sk-fly-x/y`
+     are set per button to the vector back to the orb, so each one returns along
+     its own spoke instead of collapsing to a common point. */
+  opacity: 0;
+  transform: translate3d(var(--sk-fly-x, 0), var(--sk-fly-y, 0), 0) scale(0.4) rotate(-10deg);
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    transform 300ms var(--sk-orb-ease),
+    opacity 180ms ease,
+    visibility 0s linear 300ms;
+}
+
+/* Tags dropped into place: they arrive along the spoke and settle level. */
+.deskorb-satellite.is-open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+  pointer-events: auto;
+  visibility: visible;
+  transition:
+    transform 340ms var(--sk-orb-ease) var(--sk-delay, 0ms),
+    opacity 200ms ease var(--sk-delay, 0ms),
+    visibility 0s;
+}
+
+.deskorb-satellite-face {
+  display: grid;
+  place-items: center;
+  border-radius:var(--sk-radius-pill);
+  background-color: var(--sk-pk-kraft);
+  background-image: var(--sk-pk-grain);
+  border: 1.5px solid var(--sk-pk-ink);
+  box-shadow:var(--sk-shadow-1);
+  color: var(--sk-pk-ink);
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms var(--sk-orb-ease);
+}
+
+.deskorb-satellite:hover .deskorb-satellite-face,
+.deskorb-satellite:focus-visible .deskorb-satellite-face {
+  background-color: var(--sk-pk-paper);
+  transform: translateY(-2px);
+}
+
+.deskorb-satellite:focus-visible .deskorb-satellite-face {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 3px;
+}
+
+/* The satellite whose panel is showing reads as a struck stamp: inked, and set
+   very slightly off-square, because a stamp is never applied perfectly. */
+.deskorb-satellite.is-active .deskorb-satellite-face {
+  background-color: var(--sk-pk-red);
+  background-image: none;
+  border-color: var(--sk-pk-ink);
+  color: var(--sk-pk-paper);
+  transform: rotate(-4deg);
+}
+
+.deskorb-satellite:focus-visible {
+  outline: none;
+}
+
+/* The label is printed on its own chip. Bare text with a shadow disappeared
+   over a light wallpaper; a paper ground never does. */
+.deskorb-satellite-label {
+  padding: 1px 6px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.deskorb-satellite.is-active .deskorb-satellite-label {
+  background: var(--sk-pk-ink);
+  color: var(--sk-pk-paper);
+}
+
+/* --------------------------------------------------------------- the panel */
+
+/* The packet. Opaque stock, keyline frame, and a printed header band. */
+.deskorb-panel {
+  position: absolute;
+  border-radius:var(--sk-radius-m);
+  background-color: var(--sk-pk-kraft);
+  background-image: var(--sk-pk-grain);
+  border: 1.5px solid var(--sk-pk-ink);
+  box-shadow:var(--sk-shadow-1);
+  overflow: hidden;
+  color: var(--sk-pk-ink);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(100vh - 24px);
+  max-width: calc(100vw - 24px);
+
+  opacity: 0;
+  transform: translate3d(calc(var(--sk-fly-x, 0) * 0.18), calc(var(--sk-fly-y, 0) * 0.18), 0)
+    scale(0.94);
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    transform 300ms var(--sk-orb-ease),
+    opacity 160ms ease,
+    visibility 0s linear 300ms;
+}
+
+.deskorb-panel.is-open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+  visibility: visible;
+  transition:
+    transform 340ms var(--sk-orb-ease) 60ms,
+    opacity 220ms ease 60ms,
+    visibility 0s;
+}
+
+/* The frame rule, printed over the content the way a packet's border is. */
+.deskorb-panel::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--sk-pk-rule-soft);
+  border-radius:var(--sk-radius-m);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.deskorb-panel-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--sk-pk-kraft-deep) transparent;
+}
+
+/* The header band: viridian ink across the top of the packet, the way the
+   variety name is printed. Doubles as the card's drag handle. */
+.deskorb-panel-head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px 8px;
+  background: var(--sk-pk-green);
+  border-bottom: 1.5px solid var(--sk-pk-ink);
+  color: var(--sk-pk-paper);
+  cursor: grab;
+}
+
+.deskorb-panel-head:active {
+  cursor: grabbing;
+}
+
+.deskorb-panel-title {
+  font-family:var(--sk-font-body);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--sk-pk-paper);
+}
+
+.deskorb-panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.deskorb-panel-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius:var(--sk-radius-m);
+  background: transparent;
+  color: var(--sk-pk-paper);
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 150ms ease, background 150ms ease, border-color 150ms ease;
+}
+
+.deskorb-panel-close:hover {
+  background: color-mix(in srgb, var(--sk-surface) 18.0%, transparent);
+  border-color: color-mix(in srgb, var(--sk-surface) 35.0%, transparent);
+  color: var(--sk-pk-paper);
+  opacity: 1;
+}
+
+.deskorb-panel-close:focus-visible {
+  outline: 2px solid var(--sk-pk-paper);
+  outline-offset: 1px;
+}
+
+/* The count sits in its own box, like a net-weight mark. */
+.deskorb-panel-count {
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--sk-pk-paper);
+  border-radius:var(--sk-radius-m);
+  color: var(--sk-pk-paper);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+/* The full focus-task name. Wraps deliberately — the dial only has room to
+   ellipsise it, so somewhere has to show the whole thing. */
+.deskorb-panel-subtitle {
+  padding: 9px 14px 10px;
+  border-bottom: 1px solid var(--sk-pk-rule-soft);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--sk-pk-ink-soft);
+}
+
+/* The date, struck rather than typeset. This is the world's signature mark and
+   the product's proof-event vocabulary: a real thing happened, on a real day,
+   and the record of it is a stamp — never a score. */
+.deskorb-datestamp {
+  display: inline-block;
+  flex: none;
+  padding: 2px 7px 1px;
+  /* Red words on kraft need the deepest mix to stay readable: 5.05:1. */
+  border: 1.5px solid var(--sk-pk-red-ink);
+  border-radius:var(--sk-radius-m);
+  color: var(--sk-pk-red-ink);
+  font-family:var(--sk-font-body);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transform: rotate(-2.5deg);
+  /* Rubber never lays down evenly. */
+  opacity: 0.9;
+}
+
+/* On the inked header band the stamp is struck in paper-white instead, because
+   vermilion on viridian is unreadable. */
+.deskorb-panel-head .deskorb-datestamp {
+  border-color: var(--sk-pk-paper);
+  color: var(--sk-pk-paper);
+}
+
+/* The dial always shows the selected leaf objective. The compact summary and
+   picker keep the choice close to the timer without turning the orb into a
+   full task window. */
+.deskorb-focus-summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 12px 6px;
+  padding: 9px 9px 9px 11px;
+  border: 1px solid var(--sk-pk-rule);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+}
+
+.deskorb-focus-summary-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+}
+
+/* A printed field label, the way a specimen label names its fields. It is a
+   form label, not a decorative kicker: it names the value under it and nothing
+   about it is there for flavour. */
+.deskorb-field-label {
+  color: var(--sk-pk-ink-soft);
+  font-family:var(--sk-font-body);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.deskorb-focus-title {
+  overflow: hidden;
+  color: var(--sk-pk-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Minutes are a measure, so they are boxed like one. */
+.deskorb-focus-minutes {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft);
+  color: var(--sk-pk-ink);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The day's line: what was worked, and the date struck beside it. */
+.deskorb-focus-day {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 14px 8px;
+  color: var(--sk-pk-ink-soft);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.deskorb-focus-history {
+  margin: 0 12px 10px;
+  border: 1px solid var(--sk-pk-rule-soft);
+  border-radius:var(--sk-radius-m);
+  background: color-mix(in srgb, var(--sk-surface) 42.0%, transparent);
+}
+
+.deskorb-focus-history summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  color: var(--sk-pk-ink-soft);
+  cursor: pointer;
+  font-family:var(--sk-font-body);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.deskorb-focus-history summary:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: -2px;
+}
+
+.deskorb-focus-history-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.deskorb-focus-history-body {
+  border-top: 1px solid var(--sk-pk-rule-soft);
+  padding: 2px 9px 7px;
+}
+
+.deskorb-focus-history-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px dotted var(--sk-pk-rule);
+}
+
+.deskorb-focus-history-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sk-pk-ink-soft);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deskorb-focus-history-time {
+  flex: none;
+  color: var(--sk-pk-ink);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.deskorb-focus-history-empty {
+  padding: 7px 0;
+  color: var(--sk-pk-ink-soft);
+  font-size: 11px;
+}
+
+.deskorb-focus-history-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  padding: 0;
+  border: 0;
+  color: var(--sk-pk-green-ink);
+  background: transparent;
+  cursor: pointer;
+  font-family:var(--sk-font-body);
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.deskorb-focus-history-open:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+.deskorb-focus-picker-trigger,
+.deskorb-focus-picker-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft);
+  color: var(--sk-pk-ink);
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.deskorb-focus-picker-trigger:hover,
+.deskorb-focus-picker-close:hover {
+  background: var(--sk-pk-paper);
+}
+
+.deskorb-focus-picker-trigger:focus-visible,
+.deskorb-focus-picker-close:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+/* The close control sits on the inked picker header. */
+.deskorb-focus-picker-close {
+  border-color: var(--sk-pk-paper);
+  background: transparent;
+  color: var(--sk-pk-paper);
+}
+
+.deskorb-focus-picker-close:hover {
+  background: color-mix(in srgb, var(--sk-surface) 20.0%, transparent);
+}
+
+.deskorb-focus-picker-close:focus-visible {
+  outline-color: var(--sk-pk-paper);
+}
+
+.deskorb-focus-picker {
+  position: absolute;
+  z-index: 5;
+  inset: 44px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background-color: var(--sk-pk-kraft);
+  background-image: var(--sk-pk-grain);
+  box-shadow:var(--sk-shadow-1);
+}
+
+.deskorb-focus-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 8px 8px 12px;
+  border-bottom: 1.5px solid var(--sk-pk-ink);
+  background: var(--sk-pk-green);
+  font-family:var(--sk-font-body);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sk-pk-paper);
+}
+
+.deskorb-focus-picker-list {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.deskorb-focus-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  border: 0;
+  background: none;
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.deskorb-focus-option:hover:not(:disabled),
+.deskorb-focus-option.is-selected {
+  background: color-mix(in srgb, var(--sk-surface) 60.0%, transparent);
+}
+
+.deskorb-focus-option:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: -2px;
+}
+
+.deskorb-focus-option:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* A sown mark: square, printed, and filled when chosen — shape carries the
+   state as much as the ink does. */
+.deskorb-focus-option-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+}
+
+.deskorb-focus-option.is-selected .deskorb-focus-option-dot {
+  background: var(--sk-pk-red);
+}
+
+.deskorb-focus-option-title {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deskorb-focus-option-minutes {
+  flex: none;
+  color: var(--sk-pk-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.deskorb-focus-option.is-done .deskorb-focus-option-title {
+  text-decoration: line-through;
+  text-decoration-color: var(--sk-pk-red);
+}
+
+.deskorb-focus-picker-hint {
+  flex: none;
+  margin: 0;
+  padding: 8px 11px 10px;
+  border-top: 1px solid var(--sk-pk-rule-soft);
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--sk-pk-ink-soft);
+}
+
+/* ------------------------------------------------------------------- rows */
+
+.deskorb-step {
+  display: flex;
+  width: 100%;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 14px;
+  background: none;
+  border: 0;
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 13px;
+  transition: background 150ms ease;
+}
+
+.deskorb-step:hover {
+  background: color-mix(in srgb, var(--sk-surface) 40.0%, transparent);
+}
+
+.deskorb-step.is-expanded {
+  background: color-mix(in srgb, var(--sk-surface) 55.00000000000001%, transparent);
+}
+
+.deskorb-step-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  margin: 1px 0 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  border-radius:var(--sk-radius-m);
+}
+
+.deskorb-step-check:hover .deskorb-step-box {
+  background: var(--sk-pk-paper);
+}
+
+.deskorb-step-check:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+.deskorb-step-text-button {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-family:var(--sk-font-body);
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  border-radius:var(--sk-radius-m);
+}
+
+.deskorb-step-text-button:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+/* An unticked box on a printed form. */
+.deskorb-step-box {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  color: transparent;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+/* The struck tick. This is the moment the whole world exists for: a real thing
+   was done, so it gets stamped — off-square, in vermilion, once. */
+.deskorb-step.is-done .deskorb-step-box {
+  background: var(--sk-pk-red);
+  border-color: var(--sk-pk-ink);
+  color: var(--sk-pk-paper);
+  transform: rotate(-6deg);
+  /* A stamp lands and stops. Exponential deceleration, no spring-back. */
+  animation: deskorb-strike 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes deskorb-strike {
+  0% {
+    transform: rotate(-16deg) scale(1.45);
+    opacity: 0.4;
+  }
+  100% {
+    transform: rotate(-6deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.deskorb-step-text {
+  display: block;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deskorb-step-text.is-expanded {
+  white-space: normal;
+  word-break: break-word;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.deskorb-step.is-done .deskorb-step-text {
+  color: var(--sk-pk-ink-soft);
+  text-decoration: line-through;
+  text-decoration-color: var(--sk-pk-red);
+  text-decoration-thickness: 1.5px;
+}
+
+.deskorb-step-empty {
+  padding: 18px 14px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--sk-pk-ink-soft);
+}
+
+.deskorb-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  transition: background 150ms ease;
+}
+
+.deskorb-row:hover {
+  background: color-mix(in srgb, var(--sk-surface) 45.0%, transparent);
+}
+
+.deskorb-row-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 4px 9px 14px;
+  background: none;
+  border: 0;
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.deskorb-row-main:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.deskorb-row:focus-visible,
+.deskorb-row-main:focus-visible,
+.deskorb-row-details:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: -2px;
+}
+
+.deskorb-row.is-active {
+  background: color-mix(in srgb, var(--sk-surface) 70.0%, transparent);
+}
+
+/* Square, like every other marker on this stock. */
+.deskorb-row-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+}
+
+.deskorb-row-dot.is-active {
+  background: var(--sk-pk-red);
+}
+
+.deskorb-row-title-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.deskorb-row-parent {
+  font-size: 10px;
+  color: var(--sk-pk-ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+  margin-top: 1px;
+}
+
+.deskorb-row-subcount {
+  flex: none;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--sk-pk-ink-soft);
+  background: var(--sk-pk-kraft-lit);
+  border: 1px solid var(--sk-pk-rule);
+  border-radius:var(--sk-radius-m);
+  padding: 1px 4px;
+  font-variant-numeric: tabular-nums;
+  margin-left: 2px;
+}
+
+.deskorb-tag-main {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 4px;
+  border: 1px solid var(--sk-pk-green-ink);
+  border-radius:var(--sk-radius-m);
+  background: color-mix(in srgb, var(--sk-success) 20%, transparent);
+  color: var(--sk-pk-green-ink);
+  font-family:var(--sk-font-body);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.deskorb-tag-sub {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 4px;
+  border: 1px solid var(--sk-pk-rule);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft);
+  color: var(--sk-pk-ink-soft);
+  font-family:var(--sk-font-body);
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.deskorb-tag-fav {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-danger);
+  color: var(--sk-surface);
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.deskorb-row-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The catalogue leader: a dotted run tying an entry to its figure, the way a
+   seed list has always set a price against a variety. */
+.deskorb-leader {
+  flex: 1 1 14px;
+  min-width: 14px;
+  align-self: flex-end;
+  margin-bottom: 5px;
+  border-bottom: 1px dotted var(--sk-pk-rule);
+}
+
+.deskorb-row-meta {
+  flex: none;
+  color: var(--sk-pk-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Dates that have passed get a mark, not a colour alone — and never a scolding
+   word (see the banned-copy rule in PRODUCT.md). */
+.deskorb-row-meta.tone-over {
+  color: var(--sk-pk-ink);
+}
+
+/* The mark is an inked square first and a coloured one second: chrome yellow on
+   kraft is 1.08:1 and would be invisible as a bare fill, so the 1px ink keyline
+   is what actually carries the signal. The fill only tells the two apart for
+   people who can see the difference — the date text says it for everyone else. */
+.deskorb-row-meta.tone-over::before,
+.deskorb-row-meta.tone-soon::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  vertical-align: 1px;
+}
+
+.deskorb-row-meta.tone-over::before {
+  background: var(--sk-pk-red);
+}
+
+.deskorb-row-meta.tone-soon::before {
+  background: var(--sk-pk-yellow);
+}
+
+.deskorb-row-details {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  border-radius:var(--sk-radius-m);
+  background: none;
+  color: var(--sk-pk-ink-soft);
+  cursor: pointer;
+  opacity: 0.6;
+  transition: opacity 150ms ease, background 150ms ease;
+}
+
+.deskorb-row-details:hover {
+  color: var(--sk-pk-ink);
+  background: var(--sk-pk-kraft-lit);
+  opacity: 1;
+}
+
+/* A row plus its trailing action, which only appears on hover or focus so the
+   list stays quiet. */
+.deskorb-row-group {
+  display: flex;
+  align-items: center;
+}
+
+.deskorb-row-group.is-expanded,
+.deskorb-row-group:hover {
+  background: color-mix(in srgb, var(--sk-surface) 45.0%, transparent);
+}
+
+.deskorb-row-group:hover .deskorb-row,
+.deskorb-row-group.is-expanded .deskorb-row {
+  background: none;
+}
+
+.deskorb-row-action {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-right: 8px;
+  padding: 0;
+  border: 0;
+  border-radius:var(--sk-radius-m);
+  background: none;
+  color: var(--sk-pk-ink-soft);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease, background 150ms ease;
+}
+
+.deskorb-row-group:hover .deskorb-row-action,
+.deskorb-row-action:focus-visible {
+  opacity: 1;
+}
+
+.deskorb-row-action:hover {
+  color: var(--sk-pk-ink);
+  background: var(--sk-pk-kraft-lit);
+}
+
+/* The "opens elsewhere" hint, kept quiet until the row is under the cursor. */
+.deskorb-row-hint {
+  flex: none;
+  opacity: 0;
+  color: var(--sk-pk-ink-soft);
+  transition: opacity 150ms ease;
+}
+
+.deskorb-row:hover .deskorb-row-hint,
+.deskorb-row-main:focus-visible ~ .deskorb-row-hint {
+  opacity: 1;
+}
+
+.deskorb-panel-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--sk-pk-rule-soft);
+}
+
+.deskorb-list {
+  max-height: 232px;
+  overflow-y: auto;
+  padding: 4px 0;
+  overscroll-behavior: contain;
+}
+
+/* Once the user has dragged the panel to a size, the list is what should take
+   the extra height. Left capped, a taller packet just grows dead stock under a
+   list that stopped at its default. */
+.deskorb-panel.is-sized .deskorb-panel-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.deskorb-panel.is-sized .deskorb-list,
+.deskorb-panel.is-sized .deskorb-notes-list,
+.deskorb-panel.is-sized .deskorb-care-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+}
+
+.deskorb-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.deskorb-list::-webkit-scrollbar-thumb {
+  background: var(--sk-pk-kraft-deep);
+  border-radius:0;
+}
+
+/* ------------------------------------------------------------ search / input */
+
+.deskorb-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 12px 6px;
+  padding: 0 10px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  color: var(--sk-pk-ink-soft);
+  transition: background 150ms ease;
+}
+
+.deskorb-search:focus-within {
+  background: var(--sk-pk-paper);
+}
+
+/* Filter bar for Tasks panel */
+.deskorb-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 12px 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.deskorb-filter-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.deskorb-filter-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid var(--sk-pk-rule);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  color: var(--sk-pk-ink-soft);
+  font-family:var(--sk-font-body);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.deskorb-filter-chip:hover {
+  background: var(--sk-pk-paper);
+  color: var(--sk-pk-ink);
+  border-color: var(--sk-pk-ink);
+}
+
+.deskorb-filter-chip.is-active {
+  background: var(--sk-pk-green);
+  color: var(--sk-pk-paper);
+  border-color: var(--sk-pk-ink);
+}
+
+.deskorb-search input {
+  width: 100%;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 12.5px;
+}
+
+.deskorb-search input::placeholder {
+  color: var(--sk-pk-ink-soft);
+}
+
+/* ------------------------------------------------------------- note composer */
+
+/* Collapsed state: looks like the search field it replaced, so the affordance
+   is unchanged until you actually mean to write. */
+.deskorb-composer-trigger {
+  width: calc(100% - 24px);
+  border: 1px dashed var(--sk-pk-rule);
+  text-align: left;
+  cursor: text;
+  color: var(--sk-pk-ink-soft);
+  font-family:var(--sk-font-body);
+  font-size: 12.5px;
+  padding: 8px 10px;
+}
+
+.deskorb-composer-trigger:hover {
+  border-style: solid;
+  border-color: var(--sk-pk-ink);
+}
+
+/* Expanded: a sticky-note sized card, because notes are paragraphs and a
+   one-line box tells you they are not. */
+.deskorb-composer {
+  margin: 10px 12px;
+  padding: 10px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-paper);
+}
+
+.deskorb-composer textarea {
+  display: block;
+  width: 100%;
+  min-height: 96px;
+  max-height: 220px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  resize: vertical;
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.deskorb-composer textarea::placeholder {
+  color: var(--sk-pk-ink-soft);
+  opacity: 0.75;
+}
+
+.deskorb-composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.deskorb-composer-hint {
+  flex: 1;
+  color: var(--sk-pk-ink-soft);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
+.deskorb-ghost-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 4px 9px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.deskorb-ghost-button:hover:not(:disabled) {
+  background: var(--sk-pk-paper);
+}
+
+.deskorb-ghost-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.deskorb-ghost-button:focus-visible,
+.deskorb-inline-button:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+/* The one inked action per view. */
+.deskorb-inline-button {
+  flex: none;
+  padding: 4px 10px;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-red);
+  color: var(--sk-pk-paper);
+  font-family:var(--sk-font-body);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 120ms ease, background 150ms ease;
+}
+
+.deskorb-inline-button:hover:not(:disabled) {
+  background: var(--sk-pk-red-hover);
+}
+
+.deskorb-inline-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.deskorb-inline-button:disabled {
+  background: var(--sk-pk-kraft-deep);
+  color: var(--sk-pk-ink);
+  cursor: default;
+}
+
+/* --------------------------------------------------------------- audio */
+
+.deskorb-audio-settings,
+.deskorb-music-player {
+  display: grid;
+  gap: 11px;
+  padding: 12px 14px 14px;
+}
+
+.deskorb-audio-toggle,
+.deskorb-audio-check {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  color: var(--sk-pk-ink);
+  cursor: pointer;
+}
+
+.deskorb-audio-toggle > span,
+.deskorb-music-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 3px;
+}
+
+.deskorb-audio-toggle strong,
+.deskorb-music-copy strong {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deskorb-audio-toggle small,
+.deskorb-music-copy small,
+.deskorb-audio-status {
+  color: var(--sk-pk-ink-soft);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.deskorb-audio-toggle input,
+.deskorb-audio-check input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A printed slide switch, not a glowing pill. */
+.deskorb-audio-toggle i {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 20px;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  transition: background 160ms ease;
+}
+
+.deskorb-audio-toggle i::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft);
+  transition: transform 160ms var(--sk-orb-ease), background 160ms ease;
+}
+
+.deskorb-audio-toggle input:checked + i {
+  background: var(--sk-pk-green);
+}
+
+.deskorb-audio-toggle input:checked + i::after {
+  transform: translateX(15px);
+  background: var(--sk-pk-paper);
+}
+
+.deskorb-audio-toggle input:focus-visible + i,
+.deskorb-audio-check input:focus-visible + span {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 3px;
+}
+
+.deskorb-audio-field,
+.deskorb-audio-range {
+  display: grid;
+  gap: 6px;
+  color: var(--sk-pk-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.deskorb-audio-field select {
+  width: 100%;
+  min-height: 32px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  padding: 0 8px;
+  color: var(--sk-pk-ink);
+  font: inherit;
+  font-weight: 500;
+}
+
+.deskorb-audio-field select:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+.deskorb-audio-range > span {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.deskorb-audio-range output {
+  color: var(--sk-pk-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.deskorb-audio-range input {
+  width: 100%;
+  accent-color: var(--sk-pk-green);
+}
+
+.deskorb-audio-actions,
+.deskorb-music-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.deskorb-icon-button,
+.deskorb-control-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  color: var(--sk-pk-ink);
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.deskorb-settings-section {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.deskorb-settings-section-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.deskorb-settings-section small {
+  color: var(--sk-ink-soft);
+}
+
+.deskorb-settings-command {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--sk-button-line);
+  border-radius: var(--sk-radius-m);
+  background: var(--sk-button-bg);
+  color: var(--sk-button-ink);
+  font: inherit;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  cursor: pointer;
+}
+
+.deskorb-settings-command svg { flex: none; }
+.deskorb-settings-command:hover:not(:disabled) { background: var(--sk-surface-raised); }
+.deskorb-settings-command:focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+.deskorb-settings-command:disabled { opacity: .65; cursor: wait; }
+
+.deskorb-icon-button:hover:not(:disabled),
+.deskorb-control-button:hover:not(:disabled) {
+  background: var(--sk-pk-paper);
+}
+
+.deskorb-icon-button:focus-visible,
+.deskorb-control-button:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+.deskorb-control-button.is-primary {
+  background: var(--sk-pk-green);
+  color: var(--sk-pk-paper);
+}
+
+.deskorb-control-button.is-primary:hover:not(:disabled) {
+  background: var(--sk-pk-green-ink);
+}
+
+/* Engaged toggles are inked in and keep a heavy printed rule, so the state does
+   not rest on colour alone. */
+.deskorb-control-button.is-toggle {
+  background: var(--sk-pk-yellow);
+  color: var(--sk-pk-ink);
+  box-shadow:var(--sk-shadow-1);
+}
+
+.deskorb-control-button:disabled,
+.deskorb-icon-button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.deskorb-music-track {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0 4px;
+}
+
+.deskorb-music-art {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  color: var(--sk-pk-ink);
+}
+
+.deskorb-music-art.is-playing {
+  background: var(--sk-pk-green);
+  color: var(--sk-pk-paper);
+  animation: deskorb-music-pulse 1.7s ease-in-out infinite;
+}
+
+.deskorb-music-list {
+  display: grid;
+  max-height: 138px;
+  overflow-y: auto;
+  border-top: 1px solid var(--sk-pk-rule-soft);
+  border-bottom: 1px solid var(--sk-pk-rule-soft);
+  overscroll-behavior: contain;
+}
+
+.deskorb-music-row {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 0;
+  transition: background 150ms ease;
+}
+
+.deskorb-music-row:hover,
+.deskorb-music-row.is-selected {
+  background: color-mix(in srgb, var(--sk-surface) 55.00000000000001%, transparent);
+}
+
+.deskorb-music-row-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 4px 7px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.deskorb-music-row-main:focus-visible,
+.deskorb-music-remove:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: -2px;
+}
+
+.deskorb-music-index {
+  width: 20px;
+  flex: none;
+  color: var(--sk-pk-ink-soft);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.deskorb-music-row.is-selected .deskorb-music-index {
+  color: var(--sk-pk-red);
+}
+
+.deskorb-music-row-name {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deskorb-music-remove {
+  width: 24px;
+  height: 24px;
+  margin-right: 2px;
+  opacity: 0.55;
+}
+
+.deskorb-music-row:hover .deskorb-music-remove,
+.deskorb-music-remove:focus-visible {
+  opacity: 1;
+}
+
+.deskorb-audio-check {
+  font-size: 11px;
+  color: var(--sk-pk-ink-soft);
+}
+
+.deskorb-audio-check span {
+  position: relative;
+  padding-left: 21px;
+}
+
+.deskorb-audio-check span::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  transform: translateY(-50%);
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+}
+
+.deskorb-audio-check input:checked + span::before {
+  background: var(--sk-pk-red);
+  box-shadow:var(--sk-shadow-1);
+}
+
+.deskorb-audio-status {
+  margin: 0;
+  min-height: 14px;
+}
+
+@keyframes deskorb-music-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+
+/* ------------------------------------------------------------- daily care */
+
+/* A check-in sheet: ruled lines, each with a printed box that gets stamped.
+   The same tick vocabulary as the objective list, because they are the same
+   gesture — something real happened, so it is recorded. */
+.deskorb-care-list {
+  display: grid;
+  padding: 2px 0 4px;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.deskorb-care-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border: 0;
+  border-bottom: 1px dotted var(--sk-pk-rule-soft);
+  background: none;
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  /* Without this the row inherits the 16px document size and the title prints
+     twice the size of everything else on the packet. */
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.deskorb-care-row:last-child {
+  border-bottom: 0;
+}
+
+.deskorb-care-row:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sk-surface) 45.0%, transparent);
+}
+
+.deskorb-care-row:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: -2px;
+}
+
+/* Done is not disabled-looking: the day's record has to stay readable. */
+.deskorb-care-row:disabled {
+  cursor: default;
+}
+
+.deskorb-care-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.deskorb-care-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  gap: 2px;
+}
+
+.deskorb-care-copy strong {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deskorb-care-copy small {
+  color: var(--sk-pk-ink-soft);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.deskorb-care-row.is-done .deskorb-care-copy strong {
+  color: var(--sk-pk-ink-soft);
+  text-decoration: line-through;
+  text-decoration-color: var(--sk-pk-red);
+  text-decoration-thickness: 1.5px;
+}
+
+.deskorb-care-check {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  color: transparent;
+  transition: background 150ms ease, color 150ms ease;
+}
+
+.deskorb-care-row.is-done .deskorb-care-check {
+  background: var(--sk-pk-red);
+  color: var(--sk-pk-paper);
+  transform: rotate(-6deg);
+  animation: deskorb-strike 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ------------------------------------------------------------- note cards */
+
+/* Filed slips in the packet. Each carries its own paper tint, so a wall of
+   notes reads as a stack of physical cards rather than a list of strings. */
+.deskorb-notes-list {
+  display: grid;
+  gap: 8px;
+  max-height: 260px;
+  padding: 8px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The card also carries `.deskorb-row`, which lays out horizontally and centres
+   its children. Left alone, the title, body and footer print as three columns
+   and the note's whole text runs down the middle of the packet. This grid must
+   win. */
+.deskorb-note-card {
+  display: grid;
+  padding: 9px 10px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-note-color, var(--sk-pk-kraft-lit));
+  /* Set per note from the colour's own luminance, so a user's midnight purple
+     prints in paper and their kraft prints in black. See noteInk.ts. */
+  color: var(--sk-note-ink, var(--sk-pk-ink));
+  box-shadow:var(--sk-shadow-1);
+  transition: transform 150ms var(--sk-orb-ease), box-shadow 150ms ease;
+}
+
+.deskorb-note-card:hover {
+  transform: translateY(-1px);
+  box-shadow:var(--sk-shadow-1);
+}
+
+/* The card is a container now: the note opens from this button, and the footer
+   carries the Deck action beside it. A button inside a button is not markup. */
+.deskorb-note-card-main {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family:var(--sk-font-body);
+  text-align: left;
+  cursor: pointer;
+}
+
+.deskorb-note-card-main:hover,
+.deskorb-note-card:hover .deskorb-note-card-main {
+  background: none;
+}
+
+.deskorb-note-card-main:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.deskorb-note-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--sk-note-ink-soft, var(--sk-pk-ink-soft));
+}
+
+.deskorb-note-card-kind {
+  font-family:var(--sk-font-body);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.deskorb-note-card-title {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Two lines and no more. A note body is a paragraph; unclamped, one long
+   thought pushes every other card off the packet. */
+.deskorb-note-card-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--sk-note-ink-soft, var(--sk-pk-ink-soft));
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.deskorb-note-card-preview.is-empty {
+  font-style: italic;
+  opacity: 0.75;
+}
+
+.deskorb-note-card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 5px;
+  color: var(--sk-note-ink-soft, var(--sk-pk-ink-soft));
+  font-family:var(--sk-font-body);
+  font-size: 9px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+/* The escape hatch to the full editor, printed on the note itself. */
+.deskorb-note-card-deck {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-radius:var(--sk-radius-m);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 150ms ease;
+}
+
+.deskorb-note-card-deck:hover,
+.deskorb-note-card-deck:focus-visible {
+  opacity: 1;
+}
+
+.deskorb-note-card-deck:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+
+/* The dog-ear: a card that has been handled. Inherits the note's own ink, so it
+   stays visible on a dark stock as well as a light one. */
+.deskorb-note-card-corner {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-bottom: 9px solid currentColor;
+  opacity: 0.32;
+}
+
+/* -------------------------------------------------------------- quick focus */
+
+.deskorb-quick-active {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+}
+
+.deskorb-quick-active-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.deskorb-quick-active-copy {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sk-pk-ink);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deskorb-quick-active-time {
+  font-family:var(--sk-font-body);
+  font-weight: 600;
+  color: var(--sk-pk-ink-soft);
+  margin-left: 2px;
+}
+
+.deskorb-quick-time-adjust {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed var(--sk-pk-rule-soft);
+}
+
+.deskorb-time-adjust-label {
+  color: var(--sk-pk-ink-soft);
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-right: 2px;
+}
+
+.deskorb-time-adjust-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border: 1px solid var(--sk-pk-rule-soft);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-paper);
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 120ms ease;
+}
+
+.deskorb-time-adjust-btn:hover {
+  border-color: var(--sk-pk-ink);
+  background: var(--sk-pk-kraft-lit);
+}
+
+.deskorb-quick-active-actions {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+.deskorb-ghost-button.is-danger {
+  border-color: var(--sk-pk-red);
+  color: var(--sk-pk-red);
+}
+
+.deskorb-quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 2px 0 10px;
+}
+
+.deskorb-quick-chip {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  border: 1px solid var(--sk-pk-rule-soft);
+  border-radius:var(--sk-radius-m);
+  background: none;
+  transition: border-color 150ms ease;
+}
+
+.deskorb-quick-chip:hover {
+  border-color: var(--sk-pk-ink);
+}
+
+.deskorb-quick-chip-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border: 0;
+  background: none;
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.deskorb-quick-chip-main:hover {
+  background: color-mix(in srgb, var(--sk-surface) 45.0%, transparent);
+}
+
+.deskorb-quick-chip-remove {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  border: 0;
+  background: none;
+  color: var(--sk-pk-ink-soft);
+  cursor: pointer;
+}
+
+.deskorb-quick-chip-remove:hover {
+  color: var(--sk-pk-red);
+}
+
+.deskorb-quick-chip-icon {
+  flex: none;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.deskorb-quick-chip-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.deskorb-quick-chip-copy strong {
+  overflow: hidden;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deskorb-quick-chip-copy small {
+  color: var(--sk-pk-ink-soft);
+  font-size: 10px;
+}
+
+.deskorb-quick-chip-time-btn {
+  display: inline-block;
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--sk-pk-ink-soft);
+  font-family:var(--sk-font-body);
+  font-size: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+.deskorb-quick-chip-time-btn:hover {
+  color: var(--sk-pk-ink);
+  text-decoration: underline;
+}
+
+.deskorb-quick-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--sk-pk-rule-soft);
+}
+
+.deskorb-quick-input {
+  flex: 1 1 120px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--sk-pk-rule-soft);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-paper);
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 11.5px;
+}
+
+.deskorb-quick-input:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: -1px;
+}
+
+.deskorb-quick-minutes {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.deskorb-quick-minutes button {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--sk-pk-rule-soft);
+  border-radius:var(--sk-radius-m);
+  background: none;
+  color: var(--sk-pk-ink);
+  cursor: pointer;
+}
+
+.deskorb-quick-minutes span {
+  min-width: 28px;
+  text-align: center;
+  color: var(--sk-pk-ink-soft);
+}
+
+.deskorb-quick-start {
+  flex: none;
+  padding: 6px 12px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-ink);
+  color: var(--sk-pk-paper);
+  font-family:var(--sk-font-body);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.deskorb-quick-start:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ---------------------------------------------------------------- stopwatch */
+
+.deskorb-stopwatch-display {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  margin: 6px 0 10px;
+  padding: 12px 10px;
+  border: 1px solid var(--sk-pk-rule);
+  border-radius:var(--sk-pk-radius-sm);
+  background: var(--sk-pk-paper);
+}
+
+.deskorb-stopwatch-digits {
+  font-family:var(--sk-font-body);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.5px;
+  color: var(--sk-pk-ink);
+}
+
+.deskorb-stopwatch-millis {
+  font-family:var(--sk-font-body);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--sk-pk-ink-soft);
+}
+
+.deskorb-stopwatch-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.deskorb-stopwatch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--sk-pk-rule-soft);
+  border-radius:var(--sk-pk-radius-sm);
+  background: var(--sk-pk-paper);
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.deskorb-stopwatch-btn:hover:not(:disabled) {
+  border-color: var(--sk-pk-ink);
+  background: var(--sk-pk-kraft-lit);
+}
+
+.deskorb-stopwatch-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.deskorb-stopwatch-btn.is-primary {
+  border-color: var(--sk-pk-ink);
+  background: var(--sk-pk-ink);
+  color: var(--sk-pk-paper);
+}
+
+.deskorb-stopwatch-btn.is-primary:hover:not(:disabled) {
+  background: var(--sk-pk-ink-deep);
+  border-color: var(--sk-pk-ink-deep);
+}
+
+.deskorb-stopwatch-btn.is-pause {
+  border-color: var(--sk-gold, var(--sk-danger));
+  background: var(--sk-wash-gold, var(--sk-surface));
+  color: var(--sk-umber, var(--sk-danger));
+}
+
+.deskorb-stopwatch-btn.is-reset:hover:not(:disabled) {
+  border-color: var(--sk-pk-red);
+  color: var(--sk-pk-red);
+}
+
+.deskorb-stopwatch-laps-wrap {
+  margin-top: 6px;
+  border-top: 1px dashed var(--sk-pk-rule);
+  padding-top: 6px;
+}
+
+.deskorb-stopwatch-laps-head {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr;
+  padding: 0 4px 4px;
+  font-family:var(--sk-font-body);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--sk-pk-ink-faint);
+  border-bottom: 1px solid var(--sk-pk-rule-soft);
+}
+
+.deskorb-stopwatch-laps-list {
+  max-height: 120px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deskorb-stopwatch-lap-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 1fr;
+  align-items: center;
+  padding: 4px 4px;
+  font-family:var(--sk-font-body);
+  font-size: 10.5px;
+  color: var(--sk-pk-ink);
+  border-bottom: 1px dashed var(--sk-pk-rule-soft);
+}
+
+.deskorb-stopwatch-lap-row:last-child {
+  border-bottom: none;
+}
+
+.deskorb-stopwatch-lap-row.is-fastest {
+  color: var(--sk-moss, var(--sk-success));
+  font-weight: 700;
+}
+
+.deskorb-stopwatch-lap-row.is-slowest {
+  color: var(--sk-rose, var(--sk-ink));
+}
+
+.deskorb-stopwatch-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius:var(--sk-radius-pill);
+  font-family:var(--sk-font-body);
+  font-size: 8.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  background: var(--sk-wash-moss, var(--sk-success));
+  color: var(--sk-moss, var(--sk-success));
+  border: 1px solid currentColor;
+}
+
+/* ------------------------------------------------------- movement reminders */
+
+.deskorb-care-divider {
+  margin: 2px 0;
+  border-top: 1px dashed var(--sk-pk-rule);
+}
+
+.deskorb-reminder-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--sk-pk-ink);
+}
+
+.deskorb-reminder-heading > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.deskorb-reminder-heading strong {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.deskorb-reminder-heading small {
+  color: var(--sk-pk-ink-soft);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.deskorb-reminder-input {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--sk-pk-ink-soft);
+  font-size: 11px;
+}
+
+.deskorb-reminder-input input {
+  width: 66px;
+  padding: 5px 7px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  color: var(--sk-pk-ink);
+  font: inherit;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.deskorb-reminder-input input:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 1px;
+}
+
+.deskorb-reminder-sleep {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 1px solid var(--sk-pk-rule);
+  border-radius:var(--sk-radius-m);
+  background: color-mix(in srgb, var(--sk-surface) 28.000000000000004%, transparent);
+  color: var(--sk-pk-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.deskorb-reminder-sleep:hover,
+.deskorb-reminder-sleep.is-active {
+  border-color: var(--sk-pk-ink);
+  background: color-mix(in srgb, var(--sk-surface) 57.99999999999999%, transparent);
+}
+
+.deskorb-reminder-sleep:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+.deskorb-reminder-sleep > span {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.deskorb-reminder-sleep strong {
+  font-size: 12px;
+}
+
+.deskorb-reminder-sleep small {
+  color: var(--sk-pk-ink-soft);
+  font-size: 10.5px;
+  line-height: 1.3;
+}
+
+.deskorb-ledger-track {
+  min-width: 0;
+}
+
+/* ----------------------------------------------------------- sticky cards */
+
+/* A manila shipping tag: lighter stock than the packets, punched and strung, so
+   it reads as a different kind of object on the desk. */
+.deskorb-sticky {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  /* The note's own colour, with ink chosen from its luminance. */
+  background-color: var(--sk-note-color, var(--sk-pk-kraft-lit));
+  background-image: var(--sk-pk-grain);
+  color: var(--sk-note-ink, var(--sk-pk-ink));
+  box-shadow:var(--sk-shadow-1);
+  overflow: hidden;
+}
+
+.deskorb-sticky-head {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  /* Left padding clears the punched hole. */
+  padding: 8px 8px 6px 26px;
+  border-bottom: 1px solid var(--sk-pk-rule-soft);
+  cursor: grab;
+}
+
+/* The punch. */
+.deskorb-sticky-head::before {
+  content: "";
+  position: absolute;
+  left: 9px;
+  top: 11px;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-pill);
+  background: var(--sk-pk-kraft-deep);
+}
+
+.deskorb-sticky-head:active {
+  cursor: grabbing;
+}
+
+.deskorb-sticky-title {
+  flex: 1;
+  overflow: hidden;
+  font-family:var(--sk-font-body);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Eight stocks, offered on the card itself. Two are deep enough to flip the
+   note to paper ink — which is the point: the colour is the user's call, and
+   the card adapts rather than refusing. */
+.deskorb-sticky-palette {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 7px 10px 8px;
+  border-bottom: 1px solid var(--sk-pk-rule-soft);
+}
+
+.deskorb-swatch {
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border: 1.5px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  cursor: pointer;
+  transition: transform 120ms var(--sk-orb-ease);
+}
+
+.deskorb-swatch:hover {
+  transform: translateY(-1px);
+}
+
+.deskorb-swatch.is-selected {
+  box-shadow:var(--sk-shadow-1);
+}
+
+.deskorb-swatch:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.deskorb-sticky-close {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius:var(--sk-radius-m);
+  background: none;
+  color: var(--sk-note-ink-soft, var(--sk-pk-ink-soft));
+  cursor: pointer;
+  opacity: 0.85;
+  transition: opacity 150ms ease, background 150ms ease;
+}
+
+.deskorb-sticky-close:hover {
+  background: color-mix(in srgb, var(--sk-ink) 12.0%, transparent);
+  color: inherit;
+  opacity: 1;
+}
+
+.deskorb-sticky-close:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 1px;
+}
+
+.deskorb-sticky-body {
+  flex: 1;
+  width: 100%;
+  padding: 10px 12px 12px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  resize: none;
+  overflow-y: auto;
+  color: inherit;
+  font-family:var(--sk-font-body);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.deskorb-sticky-body::placeholder {
+  color: var(--sk-note-ink-soft, var(--sk-pk-ink-soft));
+  opacity: 0.7;
+}
+
+/* Shared resize affordance for the parent packet and every tag. It is
+   intentionally visible: the previous component existed without CSS, leaving a
+   zero-size invisible target that no user could discover. */
+.deskorb-resize {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 4;
+  width: 20px;
+  height: 20px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.deskorb-resize::after {
+  content: "";
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  opacity: 0.55;
+}
+
+.deskorb-panel > .deskorb-resize,
+.deskorb-sticky > .deskorb-resize {
+  color: var(--sk-pk-ink);
+}
+
+/* ------------------------------------------------------------------ pager */
+
+.deskorb-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 8px 14px 10px;
+  border-top: 1px solid var(--sk-pk-rule-soft);
+}
+
+.deskorb-pager-button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background: var(--sk-pk-kraft-lit);
+  color: var(--sk-pk-ink);
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.deskorb-pager-button:hover:not(:disabled) {
+  background: var(--sk-pk-paper);
+}
+
+.deskorb-pager-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.deskorb-pager-button:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: 2px;
+}
+
+.deskorb-pager-label {
+  color: var(--sk-pk-ink-soft);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* -------------------------------------------------------------- companion */
+
+.deskorb-companion-body {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0 8px;
+}
+
+.deskorb-action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 14px;
+  background: none;
+  border: 0;
+  color: var(--sk-pk-ink);
+  font-family:var(--sk-font-body);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.deskorb-action:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sk-surface) 50.0%, transparent);
+}
+
+.deskorb-action:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.deskorb-action:focus-visible {
+  outline: 2px solid var(--sk-pk-ink);
+  outline-offset: -2px;
+}
+
+/* --------------------------------------------------------------- ledger */
+
+/* Six tracks, no streaks, no red. A track at zero reads as "not yet". */
+.deskorb-ledger-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 2px 0 0;
+  padding: 6px 14px 12px;
+  list-style: none;
+}
+
+.deskorb-ledger-track-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.deskorb-ledger-track-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sk-pk-ink);
+}
+
+.deskorb-ledger-track-level {
+  flex: none;
+  color: var(--sk-pk-ink-soft);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* A printed measure with graduations, not a glowing bar. */
+.deskorb-ledger-bar {
+  position: relative;
+  height: 9px;
+  border: 1px solid var(--sk-pk-ink);
+  border-radius:var(--sk-radius-m);
+  background-color: var(--sk-pk-kraft-lit);
+  background-image: repeating-linear-gradient(
+    90deg,
+    var(--sk-pk-rule-soft) 0 1px,
+    transparent 1px 10%
+  );
+  overflow: hidden;
+}
+
+.deskorb-ledger-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--sk-pk-green);
+}
+
+.deskorb-ledger-note {
+  margin: 0;
+  padding: 0 14px 10px;
+  color: var(--sk-pk-ink-soft);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+/* ------------------------------------------------------------ reduced motion */
+
+/* A binding product commitment, not a nicety: this audience is explicitly
+   ADHD-adjacent and the widget lives permanently on top of their work. Every
+   idle and celebratory movement stops; the fan still moves, because an instant
+   appearance is a worse experience than a short one. */
+@media (prefers-reduced-motion: reduce) {
+  .deskorb-dial,
+  .deskorb-companion,
+  .deskorb-music-art.is-playing,
+  .deskorb-step.is-done .deskorb-step-box,
+  .deskorb-care-row.is-done .deskorb-care-check {
+    animation: none;
+  }
+
+  .deskorb-note-card:hover {
+    transform: none;
+  }
+
+  .deskorb-dial,
+  .deskorb-satellite,
+  .deskorb-satellite.is-open,
+  .deskorb-panel,
+  .deskorb-panel.is-open,
+  .deskorb-sticky {
+    transition-duration: 0.01ms !important;
+  }
+
+  .deskorb-satellite {
+    transform: translate3d(var(--sk-fly-x, 0), var(--sk-fly-y, 0), 0) scale(0.9);
+  }
+
+  .deskorb-satellite.is-open {
+    transform: none;
+  }
+
+  .deskorb-satellite:hover .deskorb-satellite-face,
+  .deskorb-satellite:focus-visible .deskorb-satellite-face {
+    transform: none;
+  }
+
+  .deskorb-ring-value {
+    transition: none;
+  }
+
+  .deskorb-dial.is-dragging {
+    transform: none;
+  }
+}
+
+/* Widget forms use the shared element roles without changing their geometry. */
+.deskorb-time { color:var(--sk-timer-ink); }
+.deskorb-ring-track { stroke:var(--sk-progress-line); stroke-opacity:1; }
+.deskorb-ring-value, .deskorb-ring-value.is-idle { stroke:var(--sk-progress-accent); stroke-opacity:1; }
+.deskorb-control { background:var(--sk-button-bg); color:var(--sk-button-ink); border-color:var(--sk-button-line); min-width: 28px; min-height: 28px; width: 28px; height: 28px; }
+.deskorb-control.is-continue { width: auto; height: 28px; min-height: 28px; padding: 0 8px; font-size: 9.5px; letter-spacing: 0.04em; }
+.deskorb-control.is-primary, .deskorb-control.is-continue { background:var(--sk-button-accent); color:var(--sk-button-on-accent); }
+.deskorb-stage :where(button, a[role="button"]) { min-width:44px; min-height:44px; }
+.deskorb-dial :where(button, a[role="button"]) { min-width: 0; min-height: 0; }
+.deskorb-dial .deskorb-control { min-width: 28px; min-height: 28px; }
+.deskorb-dial button.deskorb-label { min-width: 0; min-height: 0; width: auto; height: auto; }
+.deskorb-stage :where(input, textarea, select) { font-size:16px !important; }
+.deskorb-state, .deskorb-stopwatch-badge { background:var(--sk-badge-bg); color:var(--sk-badge-ink); border-color:var(--sk-badge-line); }
+@media(prefers-reduced-motion:reduce) { .deskorb-stage *, .deskorb-stage *::before, .deskorb-stage *::after { animation-duration:0ms !important; transition-duration:0ms !important; } }
+
+.deskorb-label { background:var(--sk-badge-bg); color:var(--sk-badge-ink); border-color:var(--sk-badge-line); }
+.deskorb-label.is-live { background:var(--sk-badge-accent); color:var(--sk-badge-on-accent); }
+
+/* Loading feedback stays attached to the pet and never captures desktop clicks. */
+.pet-load-status { display: none; position: absolute; inset: 66% auto auto 50%; transform: translateX(-50%); max-width: 94%; white-space: nowrap; border: 1px solid var(--sk-border, #d7c4ae); border-radius: 999px; padding: 5px 10px; background: var(--sk-surface-raised, #fff7e9); color: var(--sk-ink, #45382d); font: 600 11px/1.25 system-ui, sans-serif; pointer-events: none; }
+.pet-load-status span { display: none; }
+canvas[data-model-load-state="loading"] + .pet-load-status, canvas[data-model-load-state="failed"] + .pet-load-status, canvas[data-model-load-state="loading"] + .pet-load-status .pet-is-loading, canvas[data-model-load-state="failed"] + .pet-load-status .pet-load-failed { display: block; }

@@ -1,0 +1,501 @@
+/* ---------------------------------------------------------------------------
+   STARLIGHT VOYAGE — a night train between stars.
+
+   Art direction: deep-space navy, translucent glass panels with hairline
+   frames, off-white pill actions with dark ink, cyan for "active / selected",
+   gold for rewards, tiny diamond markers and dotted hairline dividers.
+   Everything below is scoped to [data-skin="starlight-voyage"]; removing this
+   file (and its id in components/atelier/skins.ts) removes the skin.
+   --------------------------------------------------------------------------- */
+
+/* 1. Core palette (deck-skins.css contract). */
+.atelier-ui[data-skin="starlight-voyage"],
+.nd-desk[data-skin="starlight-voyage"],
+html[data-deck-skin="starlight-voyage"],
+html[data-skin="starlight-voyage"],
+[data-skin="starlight-voyage"] {
+  color-scheme: dark;
+
+  --sv-space: #050817;
+  --sv-space-2: #0b1030;
+  --sv-nebula: #2a2266;
+  --sv-glass: #121a3e;
+  --sv-glass-2: #1a2352;
+  --sv-glass-3: #232e63;
+  --sv-hair: #3c4a80;
+  --sv-hair-bright: #8f9dd1;
+  --sv-white: #eef2fb;
+  --sv-white-dim: #c9d1e8;
+  --sv-ink-dark: #121733;
+  --sv-cyan: #5fe3ff;
+  --sv-cyan-deep: #1aa9d6;
+  --sv-gold: #f1c56c;
+  --sv-gold-deep: #c8933a;
+  --sv-violet: #9d86ff;
+  --sv-rose: #ff7a9a;
+  --sv-mint: #6fe7c8;
+  --at-bg: var(--sk-bg);
+  --sk-paper: var(--sv-glass);
+  --at-paper: var(--sk-paper);
+  --sk-paper-deep: var(--sv-space-2);
+  --at-paper-deep: var(--sk-paper-deep);
+  --sk-paper-lit: var(--sv-glass-2);
+  --at-paper-lit: var(--sk-paper-lit);
+  --at-ink: var(--sk-ink);
+  --at-ink-soft: var(--sk-ink-soft);
+  --sk-ink-faint: #8f9ac0;
+  --at-ink-faint: var(--sk-ink-faint);
+
+  --sk-line-soft: var(--sv-hair);
+  --at-line: var(--sk-line-soft);
+  --sk-line-strong: var(--sv-hair-bright);
+  --at-line-strong: var(--sk-line-strong);
+
+  --sk-umber: var(--sv-cyan);
+  --at-umber: var(--sk-umber);
+  --sk-umber-deep: #8ff0ff;
+  --at-umber-deep: var(--sk-umber-deep);
+  --sk-on-umber: var(--sv-ink-dark);
+  --at-on-umber: var(--sk-on-umber);
+  --sk-moss: var(--sv-mint);
+  --at-moss: var(--sk-moss);
+  --sk-on-moss: var(--sv-ink-dark);
+  --at-on-moss: var(--sk-on-moss);
+  --sk-indigo: #7fa2ff;
+  --at-indigo: var(--sk-indigo);
+  --sk-on-indigo: var(--sv-ink-dark);
+  --at-on-indigo: var(--sk-on-indigo);
+  --sk-gold: var(--sv-gold);
+  --at-gold: var(--sk-gold);
+  --sk-on-gold: var(--sv-ink-dark);
+  --at-on-gold: var(--sk-on-gold);
+  --sk-rose: var(--sv-rose);
+  --at-rose: var(--sk-rose);
+  --sk-on-rose: var(--sv-ink-dark);
+  --at-on-rose: var(--sk-on-rose);
+  --sk-violet: var(--sv-violet);
+  --at-violet: var(--sk-violet);
+  --sk-on-violet: var(--sv-ink-dark);
+  --at-on-violet: var(--sk-on-violet);
+
+  --sk-wash-indigo: #18214c;
+  --at-wash-indigo: var(--sk-wash-indigo);
+  --sk-wash-moss: #10303a;
+  --at-wash-moss: var(--sk-wash-moss);
+  --sk-wash-gold: #33290f;
+  --at-wash-gold: var(--sk-wash-gold);
+  --sk-wash-rose: #3a1a2c;
+  --at-wash-rose: var(--sk-wash-rose);
+  --sk-wash-violet: #241f4f;
+  --at-wash-violet: var(--sk-wash-violet);
+
+  --sk-on-ink: var(--sv-ink-dark);
+  --at-on-ink: var(--sk-on-ink);
+  --sk-on-night: var(--sv-white);
+  --at-on-night: var(--sk-on-night);
+  --sk-night: var(--sv-space);
+  --at-night: var(--sk-night);
+  --sk-night-soft: var(--sv-space-2);
+  --at-night-soft: var(--sk-night-soft);
+  --sk-cyan: var(--sv-cyan);
+  --at-cyan: var(--sk-cyan);
+  --sk-lemon: var(--sv-gold);
+  --at-lemon: var(--sk-lemon);
+
+  --sk-chrome: var(--sv-space);
+  --at-chrome: var(--sk-chrome);
+  --sk-chrome-soft: var(--sv-glass);
+  --at-chrome-soft: var(--sk-chrome-soft);
+  --sk-chrome-ink: var(--sv-white);
+  --at-chrome-ink: var(--sk-chrome-ink);
+  --sk-chrome-muted: #b3bddc;
+  --at-chrome-muted: var(--sk-chrome-muted);
+  --sk-chrome-line: var(--sv-hair);
+  --at-chrome-line: var(--sk-chrome-line);
+  --sk-chrome-accent: var(--sv-cyan);
+  --at-chrome-accent: var(--sk-chrome-accent);
+  --sk-chrome-track: #2e3a6c;
+  --at-chrome-track: var(--sk-chrome-track);
+
+  --sk-radius: 6px;
+  --at-radius: var(--sk-radius);
+  --sk-radius-sm: 3px;
+  --at-radius-sm: var(--sk-radius-sm);
+  --sk-keyline: 1px;
+  --at-keyline: var(--sk-keyline);
+  --sk-frame: none;
+  --at-frame: var(--sk-frame);
+  --sk-frame-inset: 0px;
+  --at-frame-inset: var(--sk-frame-inset);
+
+  --sk-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px -12px rgba(0, 0, 0, 0.8);
+  --at-shadow-card: var(--sk-shadow-card);
+  --sk-shadow-raised: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.9);
+  --at-shadow-raised: var(--sk-shadow-raised);
+  --sk-shadow-overlay: 0 30px 70px -20px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(143, 157, 209, 0.25);
+  --at-shadow-overlay: var(--sk-shadow-overlay);
+  --sk-scrim: rgba(3, 5, 16, 0.72);
+  --at-scrim: var(--sk-scrim);
+  --sk-grain: none;
+  --at-grain: var(--sk-grain);
+  --at-font-display: var(--sk-font-display);
+  --at-font-body: var(--sk-font-body);
+  --sk-font-label: Archivo, Manrope, ui-sans-serif, system-ui, sans-serif;
+  --at-font-label: var(--sk-font-label);
+  --sk-display-transform: none;
+  --at-display-transform: var(--sk-display-transform);
+  --sk-display-tracking: 0.01em;
+  --at-display-tracking: var(--sk-display-tracking);
+  --sk-display-weight: 600;
+  --at-display-weight: var(--sk-display-weight);
+  --sk-label-tracking: 0.14em;
+  --at-label-tracking: var(--sk-label-tracking);
+  --sk-label-weight: 600;
+  --at-label-weight: var(--sk-label-weight);
+
+  /* 2. Semantic contract (skin/contract.css). */
+  --sk-accent-ink: var(--sv-cyan);
+  --sk-radius-pill: 999px;
+  --sk-garden-badge-ink: var(--sv-ink-dark);
+
+  /* 3. Game materials (skin/game-materials.css). */
+  --sk-scene-fallback:
+    radial-gradient(1px 1px at 12% 18%, var(--sv-white) 50%, transparent 51%),
+    radial-gradient(1px 1px at 72% 12%, var(--sv-white) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 38% 62%, var(--sv-white-dim) 50%, transparent 51%),
+    radial-gradient(1px 1px at 88% 48%, var(--sv-white-dim) 50%, transparent 51%),
+    radial-gradient(1px 1px at 22% 84%, var(--sv-white) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 58% 30%, var(--sv-cyan) 50%, transparent 51%),
+    radial-gradient(ellipse 70% 50% at 78% 18%, color-mix(in srgb, var(--sv-nebula) 70%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 45% at 15% 85%, color-mix(in srgb, var(--sv-cyan-deep) 22%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--sv-space-2), var(--sv-space) 70%);
+  --sk-scene-scrim: linear-gradient(180deg, transparent, color-mix(in srgb, var(--sv-space) 40%, transparent));
+  --sk-glass-bg: color-mix(in srgb, var(--sv-glass) 78%, transparent);
+  --sk-glass-rim: color-mix(in srgb, var(--sv-hair-bright) 45%, transparent);
+  --sk-glass-shadow: var(--sk-shadow-raised);
+  --sk-glass-ink: var(--sv-white);
+  --sk-glass-ink-shadow: none;
+  --sk-glass-radius: 4px;
+  --sk-glass-blur: 18px;
+  --sk-panel-glow: 0 0 0 1px color-mix(in srgb, var(--sv-cyan) 35%, transparent), 0 0 22px -6px color-mix(in srgb, var(--sv-cyan) 55%, transparent);
+  --sk-panel-highlight-rim: var(--sv-cyan);
+  --sk-panel-reward-rim: var(--sv-gold);
+  --sk-cap-highlight-ink: var(--sv-white);
+  --sk-button-cap-primary: linear-gradient(180deg, #ffffff, var(--sv-white-dim));
+  --sk-button-cap-ink: var(--sv-ink-dark);
+  --sk-button-cap-lip: transparent;
+  --sk-button-cap-rim: transparent;
+  --sk-button-cap-secondary: linear-gradient(180deg, color-mix(in srgb, var(--sv-glass-3) 92%, transparent), color-mix(in srgb, var(--sv-glass-2) 92%, transparent));
+  --sk-button-cap-secondary-ink: var(--sv-white);
+  --sk-button-cap-secondary-lip: transparent;
+  --sk-button-cap-ghost: transparent;
+  --sk-button-cap-label-shadow: none;
+  --sk-cap-inner: none;
+  --sk-button-cap-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.8);
+  --sk-button-cap-pressed-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.8);
+  --sk-cap-primary-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4) inset, 0 8px 22px -10px color-mix(in srgb, var(--sv-cyan) 60%, transparent);
+  --sk-hud-bg: color-mix(in srgb, var(--sv-glass) 70%, transparent);
+  --sk-hud-ink: var(--sv-white);
+  --sk-hud-chip-bg: color-mix(in srgb, var(--sv-glass-2) 70%, transparent);
+  --sk-tab-capsule-bg: color-mix(in srgb, var(--sv-glass) 70%, transparent);
+  --sk-chat-user-bg: color-mix(in srgb, var(--sv-cyan-deep) 34%, var(--sv-glass-2));
+  --sk-chat-user-ink: var(--sv-white);
+  --sk-chat-greeting-edge: inset 0 0 0 1px color-mix(in srgb, var(--sv-hair-bright) 40%, transparent);
+  --sk-chat-tip-bg: color-mix(in srgb, var(--sv-gold) 12%, var(--sv-glass));
+  --sk-stepper-node: var(--sv-glass-2);
+  --sk-stepper-node-ink: var(--sv-white);
+  --sk-stepper-label-bg: var(--sv-glass);
+  --sk-stepper-active-ink: var(--sv-ink-dark);
+  --sk-icon-mint: var(--sv-cyan);
+  --sk-icon-sun: var(--sv-gold);
+  --sk-icon-sun-dark: var(--sv-gold-deep);
+  --sk-full-cap-primary: var(--sk-button-cap-primary);
+  --sk-full-cap-secondary: var(--sk-button-cap-secondary);
+  --sk-full-cap-ink: var(--sv-ink-dark);
+  --sk-full-cap-secondary-ink: var(--sv-white);
+  --sk-full-ink: var(--sv-white);
+  --sk-full-ink-soft: #b3bddc;
+  --sk-full-accent-ink: var(--sv-cyan);
+  --sk-full-accent-surface: var(--sv-glass);
+  --sk-note-ink-light: var(--sv-ink-dark);
+  --sk-note-ink-dark: var(--sv-white);
+  --sk-text-shadow: none;
+  --sk-garden-radius: 4px;
+  --sk-full-selection-ink: var(--sv-ink-dark);
+  --sk-full-panel-radius: 6px;
+  --sk-full-list-radius: 4px;
+  --sk-full-panel-bg: color-mix(in srgb, var(--sv-glass) 78%, transparent);
+  --sk-full-scene-scrim: color-mix(in srgb, var(--sv-space) 25%, transparent);
+}
+
+
+@layer skin-top {
+/* ---------------------------------------------------------------------------
+   4. Chrome. Component rules elsewhere use :not(#id) chains, so these selectors
+   carry three id-weight :not()s and !important where a component forces values.
+   --------------------------------------------------------------------------- */
+html[data-skin="starlight-voyage"] {
+  --sv-corner: 12px;
+  --sv-corner-ink: color-mix(in srgb, var(--sv-cyan) 85%, transparent);
+  --sv-frame-bg:
+    linear-gradient(var(--sv-corner-ink), var(--sv-corner-ink)) top left / var(--sv-corner) 1px no-repeat,
+    linear-gradient(var(--sv-corner-ink), var(--sv-corner-ink)) top left / 1px var(--sv-corner) no-repeat,
+    linear-gradient(var(--sv-corner-ink), var(--sv-corner-ink)) bottom right / var(--sv-corner) 1px no-repeat,
+    linear-gradient(var(--sv-corner-ink), var(--sv-corner-ink)) bottom right / 1px var(--sv-corner) no-repeat,
+    linear-gradient(180deg, color-mix(in srgb, var(--sv-glass-2) 72%, transparent), color-mix(in srgb, var(--sv-glass) 80%, transparent));
+  --sv-divider: linear-gradient(90deg, transparent, color-mix(in srgb, var(--sv-hair-bright) 55%, transparent) 12%, color-mix(in srgb, var(--sv-hair-bright) 55%, transparent) 88%, transparent);
+  --sv-space-bg:
+    url("/assets/skins/starlight/stars-near.svg") 0 0 / 900px 900px repeat,
+    url("/assets/skins/starlight/backdrop-wide.webp") center bottom / cover no-repeat,
+    var(--sv-space);
+  background: var(--sv-space) !important;
+}
+html[data-skin="starlight-voyage"] body { background: var(--sv-space) !important; }
+
+/* Deep-space scene behind every surface. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.game-scene, .full-game-scene, .game-home .gh-scene) {
+  background: var(--sv-space-bg) !important;
+  filter: none !important;
+  opacity: 1 !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.game-clouds, .game-leaves, .game-bubbles, .cm-leaf, .cm-cloud) { display: none !important; }
+
+/* Top bar: transparent strip with a hairline, like a HUD. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .simple-topbar {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sv-space) 92%, transparent), color-mix(in srgb, var(--sv-space) 40%, transparent)) !important;
+  box-shadow: none !important;
+  border-bottom: 1px solid transparent !important;
+  border-image: var(--sv-divider) 1 !important;
+  backdrop-filter: blur(10px) !important;
+}
+/* Tabs: plain text, active one cyan with a bar beneath. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .simple-phone-flow-nav {
+  background: transparent !important; box-shadow: none !important; border: 0 !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .simple-phone-flow-nav button {
+  background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important;
+  color: var(--sk-ink-soft) !important; font-family: var(--sk-font-display) !important; font-weight: 600 !important;
+  letter-spacing: 0.06em !important; position: relative !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .simple-phone-flow-nav button:is([aria-current="page"], [aria-current="step"], .is-current, [aria-pressed="true"], [aria-selected="true"], [data-active="true"]) {
+  color: var(--sv-white) !important;
+  background: linear-gradient(var(--sv-cyan), var(--sv-cyan)) bottom center / 60% 2px no-repeat !important;
+  text-shadow: 0 0 12px color-mix(in srgb, var(--sv-cyan) 60%, transparent) !important;
+}
+
+/* Panels: glass with hairline frame and cyan corner brackets. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.game-panel, .care-checkins, .up-next-hero, .mobile-continue-card, .desktop-today-rail) {
+  background: var(--sv-frame-bg) !important;
+  border: 1px solid color-mix(in srgb, var(--sv-hair-bright) 32%, transparent) !important;
+  border-radius: 4px !important;
+  box-shadow: 0 24px 50px -30px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  backdrop-filter: blur(16px) saturate(1.1) !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.game-panel, .care-checkins, .up-next-hero, .mobile-continue-card)::before,
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.game-panel, .care-checkins, .up-next-hero, .mobile-continue-card)::after { background-image: none !important; }
+
+/* Primary actions: pill. Secondary chips: glass pill. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.game-cap, .game-cap-primary) { border-radius: 999px !important; }
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(button[class*="QuestBrowser_launcher"], .garden-why, .cs-trigger) {
+  background: color-mix(in srgb, var(--sv-glass-2) 70%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--sv-hair-bright) 35%, transparent) !important;
+  border-radius: 999px !important; box-shadow: none !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .desktop-current-quest {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sv-cyan) 14%, transparent), transparent 70%) !important;
+  border: 0 !important; border-left: 2px solid var(--sv-cyan) !important; border-radius: 0 !important; box-shadow: none !important;
+}
+
+/* Rows: hairline dividers. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.desktop-task-list > li, .care-checkin-wrap) { border-color: color-mix(in srgb, var(--sv-hair) 70%, transparent) !important; }
+
+/* Garden stage: an observation window into space. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .garden-diorama {
+  background:
+    url("/assets/skins/starlight/stars-near.svg") center / 600px repeat,
+    radial-gradient(ellipse 80% 60% at 70% 20%, color-mix(in srgb, var(--sv-nebula) 90%, transparent), transparent 70%),
+    radial-gradient(ellipse 120% 50% at 50% 115%, color-mix(in srgb, var(--sv-cyan-deep) 40%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--sv-space-2), var(--sv-glass)) !important;
+  border: 1px solid color-mix(in srgb, var(--sv-cyan) 40%, transparent) !important;
+  border-radius: 4px !important;
+}
+
+/* Composer: docked bar, single glass field. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .mobile-composer-input {
+  background: color-mix(in srgb, var(--sv-glass-2) 80%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--sv-hair-bright) 35%, transparent) !important;
+  border-radius: 999px !important; box-shadow: none !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .mobile-composer-input:focus-within { border-color: var(--sv-cyan) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sv-cyan) 22%, transparent) !important; }
+
+html[data-skin="starlight-voyage"] :focus-visible { outline: 2px solid var(--sv-cyan) !important; outline-offset: 2px !important; }
+
+/* 5. Second pass: tab thumb, labels, planet horizon, stage tiles. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .simple-phone-flow-nav .simple-flow-thumb {
+  background: linear-gradient(var(--sv-cyan), var(--sv-cyan)) bottom center / 56% 2px no-repeat !important;
+  box-shadow: none !important; border: 0 !important;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--sv-cyan) 80%, transparent)) !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .simple-phone-flow-nav .game-path-ornament { display: none !important; }
+
+/* Panel titles as HUD labels: uppercase, tracked, with a cyan diamond. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.desktop-today-rail h2, .desktop-today-rail h3, .desktop-garden-summary h2, .desktop-garden-summary h3, .care-card-head :is(h2, h3, strong)) {
+  font-family: var(--sk-font-display) !important; font-weight: 600 !important; font-size: 12px !important; line-height: 16px !important;
+  letter-spacing: 0.16em !important; text-transform: uppercase !important; color: var(--sk-ink-soft) !important;
+  display: flex !important; align-items: center !important; gap: 8px !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.desktop-today-rail h2, .desktop-today-rail h3, .desktop-garden-summary h2, .desktop-garden-summary h3)::before {
+  content: "" !important; flex: none !important; width: 6px !important; height: 6px !important; background: var(--sv-cyan) !important; transform: rotate(45deg) !important;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--sv-cyan) 80%, transparent) !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.desktop-today-rail h2, .desktop-garden-summary h2)::after {
+  content: "" !important; flex: 1 !important; height: 1px !important; background: var(--sv-divider) !important;
+}
+
+/* Stage props sit on dark glass tiles instead of white cards. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .garden-diorama :is(img, picture) { mix-blend-mode: normal !important; }
+
+/* Numbers and counts in tabular cyan, like stat readouts. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body :is(.desktop-outline-count, .care-card-head small, .care-count) { color: var(--sv-cyan) !important; font-variant-numeric: tabular-nums !important; }
+
+/* Progress tracks: dim hairline, cyan fill. */
+html[data-skin="starlight-voyage"] { --sk-progress-track: color-mix(in srgb, var(--sv-hair) 70%, transparent); --sk-progress-fill: var(--sv-cyan); }
+
+/* 6. Selected tabs on a white pill keep dark ink (Full mode section tabs). */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .at-section-tabs-container [role="tablist"] > button[aria-selected="true"],
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .at-section-tabs-container [role="tablist"] > button[aria-selected="true"] :is(span, svg) {
+  color: var(--sv-ink-dark) !important;
+  /* Layered full-reading rules paint buttons with var(--sk-ink); re-point it on the white pill. */
+  --sk-ink: var(--sv-ink-dark) !important;
+  --sk-full-selection-ink: var(--sv-ink-dark);
+  --sk-full-panel-radius: 6px;
+  --sk-full-list-radius: 4px;
+  --sk-full-panel-bg: color-mix(in srgb, var(--sv-glass) 78%, transparent);
+  --sk-full-scene-scrim: color-mix(in srgb, var(--sv-space) 25%, transparent);
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .at-section-tabs-container [role="tablist"] > button:not([aria-selected="true"])::before {
+  background: color-mix(in srgb, var(--sv-glass-2) 75%, transparent) !important;
+  border-color: color-mix(in srgb, var(--sv-hair-bright) 30%, transparent) !important;
+}
+
+/* "Why I do this" pill: one frame, not two. */
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .garden-why :is(span, strong, div) { border: 0 !important; box-shadow: none !important; background: transparent !important; }
+
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .simple-phone-flow-nav button:disabled { color: color-mix(in srgb, var(--sk-ink-soft) 55%, transparent) !important; }
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .simple-phone-flow-nav .simple-phone-flow-dot { background: transparent !important; border: 1px solid color-mix(in srgb, var(--sv-hair-bright) 45%, transparent) !important; color: inherit !important; box-shadow: none !important; }
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .simple-phone-flow-nav .is-current .simple-phone-flow-dot { border-color: var(--sv-cyan) !important; color: var(--sv-cyan) !important; }
+
+/* 7. Full mode sidebar: menu items without boxes; active item gets a cyan bar.
+   The Full layers paint these buttons from tokens, so re-point tokens in scope. */
+html[data-skin="starlight-voyage"] .full-game > aside {
+  --sk-surface-raised: transparent;
+  --sk-button-cap-secondary: transparent;
+  --sk-button-cap-ghost: transparent;
+  --sk-full-cap-secondary: transparent;
+  --sk-chip-bg: transparent;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .full-game > aside :is(nav button, button) {
+  background-color: transparent !important; box-shadow: none !important; border-radius: 2px !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .full-game > aside :is(nav button, button):hover {
+  background-color: color-mix(in srgb, var(--sv-glass-2) 60%, transparent) !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .full-game > aside nav button[aria-current="page"] {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--sv-cyan) 20%, transparent), transparent 85%) !important;
+  box-shadow: inset 2px 0 0 var(--sv-cyan) !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .full-game > aside {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sv-space) 70%, transparent), color-mix(in srgb, var(--sv-space-2) 55%, transparent)) !important;
+  border: 0 !important; border-right: 1px solid transparent !important;
+  border-image: linear-gradient(180deg, transparent, color-mix(in srgb, var(--sv-hair-bright) 45%, transparent) 20%, color-mix(in srgb, var(--sv-hair-bright) 45%, transparent) 80%, transparent) 1 !important;
+  border-radius: 0 !important; box-shadow: none !important;
+}
+html[data-skin="starlight-voyage"]:not(#sv1):not(#sv2):not(#sv3):not(#sv4):not(#sv5):not(#sv6):not(#sv7):not(#sv8):not(#sv9):not(#sv10):not(#sv11):not(#sv12) body .full-desktop-header {
+  background: transparent !important; border: 0 !important; border-bottom: 1px solid transparent !important;
+  border-image: var(--sv-divider) 1 !important; border-radius: 0 !important; box-shadow: none !important;
+}
+
+}
+
+@layer skin-top {
+/* 8. Garden item art has an opaque cream ground; present it as a framed item card
+   (the way the reference shows loot) instead of a stray square. */
+html[data-skin="starlight-voyage"] body .garden-diorama :is(.garden-slot-featured, .garden-slot-newest) img {
+  object-fit: cover !important;
+  border-radius: 4px !important;
+  border: 1px solid color-mix(in srgb, var(--sv-gold) 70%, transparent) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--sv-space) 80%, transparent), 0 0 14px -2px color-mix(in srgb, var(--sv-gold) 55%, transparent) !important;
+  background: var(--sv-white) !important;
+}
+html[data-skin="starlight-voyage"] body .garden-diorama :is(.garden-slot-featured, .garden-slot-newest)::after {
+  content: "" !important; position: absolute !important; left: 50% !important; bottom: -7px !important; width: 6px !important; height: 6px !important;
+  background: var(--sv-gold) !important; transform: translateX(-50%) rotate(45deg) !important; box-shadow: 0 0 6px var(--sv-gold) !important;
+}
+/* Characters stand on a faint cyan light disc. */
+html[data-skin="starlight-voyage"] body .garden-diorama :is(.garden-slot-player, .garden-slot-pet)::before {
+  content: "" !important; position: absolute !important; left: 10% !important; right: 10% !important; bottom: -2px !important; height: 10px !important; border-radius: 50% !important;
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--sv-cyan) 55%, transparent), transparent 70%) !important; z-index: 0 !important;
+}
+html[data-skin="starlight-voyage"] body .garden-diorama :is(.garden-slot-player, .garden-slot-pet) img { position: relative !important; z-index: 1 !important; }
+html[data-skin="starlight-voyage"] body .garden-why::before { display: none !important; }
+/* 9. Focus stage props: a holo pad and a glass pot instead of flat fills. */
+html[data-skin="starlight-voyage"] body .game-stage-bed {
+  background: radial-gradient(ellipse 50% 50% at 50% 50%, color-mix(in srgb, var(--sv-cyan) 45%, transparent), color-mix(in srgb, var(--sv-cyan) 10%, transparent) 60%, transparent 72%) !important;
+  border: 0 !important; border-radius: 50% !important; box-shadow: 0 0 0 1px color-mix(in srgb, var(--sv-cyan) 40%, transparent) inset, 0 0 30px -4px color-mix(in srgb, var(--sv-cyan) 50%, transparent) !important;
+}
+html[data-skin="starlight-voyage"] body .game-stage-pot {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sv-glass-3) 95%, transparent), var(--sv-space-2)) !important;
+  border: 1px solid color-mix(in srgb, var(--sv-cyan) 60%, transparent) !important; border-radius: 4px 4px 14px 14px !important;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--sv-white) 25%, transparent), 0 6px 18px -6px color-mix(in srgb, var(--sv-cyan) 60%, transparent) !important;
+}
+html[data-skin="starlight-voyage"] body .game-stage-pot::before { background: color-mix(in srgb, var(--sv-cyan) 55%, transparent) !important; }
+html[data-skin="starlight-voyage"] body :is(.game-plant-fallback, .game-watering-can) svg { color: var(--sv-cyan) !important; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--sv-cyan) 70%, transparent)); }
+@media (orientation: portrait) {
+  html[data-skin="starlight-voyage"] {
+    --sv-space-bg:
+      url("/assets/skins/starlight/stars-near.svg") 0 0 / 700px 700px repeat,
+      url("/assets/skins/starlight/backdrop-tall.webp") center bottom / cover no-repeat,
+      var(--sv-space);
+  }
+}
+/* 11. Progress: thin cyan readout on a hairline track; softer bold weights like the reference. */
+html[data-skin="starlight-voyage"] body progress { appearance: none !important; -webkit-appearance: none !important; height: 4px !important; border: 0 !important; border-radius: 999px !important; background: color-mix(in srgb, var(--sv-hair) 80%, transparent) !important; overflow: hidden !important; accent-color: var(--sv-cyan) !important; }
+html[data-skin="starlight-voyage"] body progress::-webkit-progress-bar { background: color-mix(in srgb, var(--sv-hair) 80%, transparent) !important; border-radius: 999px !important; }
+html[data-skin="starlight-voyage"] body progress::-webkit-progress-value { background: linear-gradient(90deg, var(--sv-cyan-deep), var(--sv-cyan)) !important; border-radius: 999px !important; box-shadow: 0 0 8px var(--sv-cyan) !important; }
+html[data-skin="starlight-voyage"] body progress::-moz-progress-bar { background: linear-gradient(90deg, var(--sv-cyan-deep), var(--sv-cyan)) !important; }
+html[data-skin="starlight-voyage"] body :is(.game-panel, .care-checkins, .up-next-hero, .desktop-today-rail) :is(strong, b) { font-weight: 600 !important; letter-spacing: 0.01em !important; }
+/* 12. Primary caps are always the white pill; checkboxes use the native control in cyan. */
+html[data-skin="starlight-voyage"] body :is(.game-cap-primary, button.game-cap.game-cap-primary) {
+  background: linear-gradient(180deg, #ffffff, var(--sv-white-dim)) !important; color: var(--sv-ink-dark) !important;
+  border: 0 !important; border-radius: 999px !important; box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--sv-cyan) 60%, transparent) !important;
+  --sk-ink: var(--sv-ink-dark);
+}
+html[data-skin="starlight-voyage"] body :is(.game-cap-primary, button.game-cap.game-cap-primary) :is(span, svg) { color: var(--sv-ink-dark) !important; }
+html[data-skin="starlight-voyage"] body input[type="checkbox"] { appearance: auto !important; -webkit-appearance: checkbox !important; accent-color: var(--sv-cyan) !important; }
+/* 13. Game look (GameHome): framed cards, flat single-field composer, HUD title. */
+html[data-skin="starlight-voyage"] body .game-home :is(.gh-card, .gh-bubble) {
+  background: var(--sv-frame-bg) !important;
+  border: 1px solid color-mix(in srgb, var(--sv-hair-bright) 32%, transparent) !important; border-radius: 4px !important;
+  box-shadow: 0 24px 50px -30px rgba(0, 0, 0, 0.9) !important; backdrop-filter: blur(14px) !important;
+}
+html[data-skin="starlight-voyage"] body .game-home .gh-composer {
+  background: color-mix(in srgb, var(--sv-glass-2) 80%, transparent) !important;
+  border: 1px solid color-mix(in srgb, var(--sv-hair-bright) 35%, transparent) !important; border-radius: 999px !important; box-shadow: none !important;
+}
+html[data-skin="starlight-voyage"] body .game-home .gh-composer:focus-within { border-color: var(--sv-cyan) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--sv-cyan) 22%, transparent) !important; }
+html[data-skin="starlight-voyage"] body .game-home .gh-composer input { background: transparent !important; border: 0 !important; box-shadow: none !important; outline: 0 !important; }
+html[data-skin="starlight-voyage"] body .game-home .gh-composer button { background: transparent !important; box-shadow: none !important; border: 0 !important; color: var(--sv-white-dim) !important; }
+html[data-skin="starlight-voyage"] body .game-home .gh-composer button[aria-label="Ask Vivi"]:not(:disabled) { background: var(--sv-white) !important; color: var(--sv-ink-dark) !important; }
+html[data-skin="starlight-voyage"] body .game-home .gh-ribbon {
+  background: transparent !important; border: 0 !important; box-shadow: none !important;
+  font-family: var(--sk-font-display) !important; font-weight: 600 !important; letter-spacing: 0.18em !important; text-transform: uppercase !important; font-size: 15px !important;
+  padding-inline: 28px !important;
+  background-image: linear-gradient(var(--sv-cyan), var(--sv-cyan)), linear-gradient(var(--sv-cyan), var(--sv-cyan)) !important;
+  background-size: 14px 1px, 14px 1px !important; background-position: left center, right center !important; background-repeat: no-repeat !important;
+}
+/* 14. DeskOrb dial: a small window into the nebula. */
+html[data-skin="starlight-voyage"] body .deskorb-stage[data-skin] .deskorb-dial, .deskorb-stage[data-skin="starlight-voyage"] .deskorb-dial {
+  background: url("/assets/skins/starlight/stars-near.svg") center / 300px repeat, radial-gradient(circle at 35% 30%, #2a2266 0, #0b1030 55%, #050817 100%) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, #5fe3ff 45%, transparent), 0 0 26px -6px #5fe3ff, inset 0 0 30px rgba(95, 227, 255, 0.18) !important;
+}
+}

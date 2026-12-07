@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en" class="deskorb-window deskorb-positioned" data-skin="cozy-paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LifeQuest Companion</title>
+  <style>
+    /* Inline so startup has feedback even if the main scripts or stylesheet are still loading. */
+    #companion-boot {
+      position: fixed; z-index: 2147483000; inset: 50% auto auto 50%; transform: translate(-50%, -50%);
+      box-sizing: border-box; width: min(300px, calc(100vw - 32px)); padding: 19px 18px; border-radius: 16px;
+      border: 1px solid #d7c4ae; background: #fff7e9; color: #45382d;
+      font: 14px/1.4 system-ui, sans-serif; text-align: center; pointer-events: none;
+      box-shadow: 0 9px 25px #32201029;
+    }
+    #companion-boot strong { display: block; font-size: 16px; }
+    #companion-boot p { margin: 4px 0 0; }
+    .companion-boot-progress { height: 4px; margin-top: 12px; border-radius: 99px; background: #e8d9c8; overflow: hidden; }
+    .companion-boot-progress::before { content: ""; display: block; width: 40%; height: 100%; border-radius: inherit; background: #527c69; animation: companion-boot-slide 1.4s ease-in-out infinite alternate; }
+    .companion-boot-slow { font-size: 12px; animation: companion-boot-help 0s 8s both; }
+    @keyframes companion-boot-slide { to { transform: translateX(150%); } }
+    @keyframes companion-boot-help { from { visibility: hidden; } to { visibility: visible; } }
+    @media (prefers-reduced-motion: reduce) { .companion-boot-progress::before { animation: none; width: 100%; } }
+  </style>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="main.css">
+</head>
+<body>
+  <div id="root">
+    <section id="companion-boot" role="status" aria-label="Starting Companion">
+      <strong>Getting your companions ready</strong>
+      <p>Loading pets and saved items…</p>
+      <div class="companion-boot-progress" aria-hidden="true"></div>
+      <p class="companion-boot-slow">Taking a while? If it doesn’t start, quit Companion from the system tray and reopen it.</p>
+    </section>
+  </div>
+  <script type="module" src="main.js"></script>
+</body>
+</html>

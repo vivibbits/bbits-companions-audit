@@ -1,0 +1,67 @@
+/* theme.css - Futuristic Fantasy & Nature Theme */
+:root {
+  /* --- Light Mode (Daylight Fantasy) --- */
+  /* Soft Periwinkle & White base */
+  --color-bg-light: #F0F4FF;
+  --color-bg-accent-light: #8B9DFF; /* Periwinkle */
+
+  /* Text */
+  --color-text-light: #0F172A; /* Midnight Blue for readability */
+  --color-text-muted-light: #475569; /* Slate 600 */
+
+  /* Accents */
+  --color-primary-light: #8B9DFF; /* Periwinkle Blue */
+  --color-primary-hover-light: #6366F1; /* Indigo 500 */
+  --color-secondary-light: #00E5FF; /* Tech Cyan */
+  --color-border-light: #CBD5E1; /* Slate 300 */
+
+  /* Button Specific - Light */
+  --color-button-bg-light: linear-gradient(135deg, #8B9DFF 0%, #6366F1 100%);
+  --color-button-text-light: #ffffff;
+  --color-button-hover-bg-light: linear-gradient(135deg, #6366F1 0%, #4F46E5 100%);
+  --color-button-hover-text-light: #ffffff;
+
+  /* Glass Effect - Crystalline */
+  --glass-bg-light: rgba(255, 255, 255, 0.65);
+  --glass-border-light: rgba(255, 255, 255, 0.8);
+
+  /* Section Title */
+  --section-title-color-light: #4F46E5; /* Indigo 600 */
+
+  /* Body Background Gradient */
+  --body-bg-start-light: #F8FAFC;
+  --body-bg-end-light: #E0E7FF; /* Fade to soft indigo */
+
+
+  /* --- Dark Mode (Midnight Magic) --- */
+  /* Deep Midnight & Purple base */
+  --color-bg-dark: #0F172A; /* Slate 900 */
+  --color-bg-accent-dark: #1E1B4B; /* Indigo 950 */
+
+  /* Text */
+  --color-text-dark: #F1F5F9; /* Slate 100 */
+  --color-text-muted-dark: #94A3B8; /* Slate 400 */
+
+  /* Accents */
+  --color-primary-dark: #8B9DFF; /* Periwinkle Blue */
+  --color-primary-hover-dark: #A5B4FC; /* Indigo 300 */
+  --color-secondary-dark: #00E5FF; /* Tech Cyan */
+  --color-border-dark: #1E293B; /* Slate 800 */
+
+  /* Button Specific - Dark */
+  --color-button-bg-dark: linear-gradient(135deg, #4F46E5 0%, #8B9DFF 100%);
+  --color-button-text-dark: #ffffff;
+  --color-button-hover-bg-dark: linear-gradient(135deg, #4338CA 0%, #6366F1 100%);
+  --color-button-hover-text-dark: #ffffff;
+
+  /* Glass Effect - Ethereal */
+  --glass-bg-dark: rgba(15, 23, 42, 0.6); /* Deep blue tint */
+  --glass-border-dark: rgba(139, 157, 255, 0.15); /* Subtle periwinkle glow */
+
+  /* Section Title */
+  --section-title-color-dark: #8B9DFF; /* Periwinkle */
+
+  /* Body Background Gradient */
+  --body-bg-start-dark: #0F172A;
+  --body-bg-end-dark: #1E1B4B; /* Fade to deep purple */
+}

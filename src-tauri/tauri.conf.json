@@ -1,0 +1,38 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "BBits Companions",
+  "version": "0.1.7",
+  "identifier": "app.bbits.lifequest.companion",
+  "build": {
+    "frontendDist": "../dist",
+    "beforeBuildCommand": "npm run build",
+    "beforeDevCommand": "npm run preview -- --native",
+    "devUrl": "http://127.0.0.1:5179"
+  },
+  "app": {
+    "windows": [{
+      "label": "companion",
+      "title": "BBits Companions",
+      "transparent": true,
+      "decorations": false,
+      "alwaysOnTop": true,
+      "skipTaskbar": true,
+      "resizable": false,
+      "shadow": false,
+      "visible": false,
+      "focus": false,
+      "dragDropEnabled": false
+    }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' ipc: http://ipc.localhost blob: data:; media-src blob: data:; object-src 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "windows": {
+      "nsis": { "installerHooks": "installer-hooks.nsh", "installerIcon": "icons/icon.ico", "uninstallerIcon": "icons/icon.ico" }
+    }
+  }
+}

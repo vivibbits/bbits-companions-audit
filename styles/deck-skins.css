@@ -1,0 +1,777 @@
+/**
+ * Command Deck skins.
+ *
+ * The Deck is one layout wearing one of three skins. A skin is a complete
+ * token set — colours, material (keylines, frames, grain, shadows, corner
+ * radius) and lettering — so a surface written against these tokens changes
+ * its whole material identity without a single conditional in a component.
+ *
+ * SEED PACKET is the default, and it is the reason this file exists. The
+ * DeskOrb (styles/deskorb.css, seed 374c7d04) is a printed nursery tag resting
+ * on the user's real desktop: kraft stock, chromolitho inks, heavy black
+ * keylines, Anton wood-type lettering. Opening the Deck used to drop the user
+ * into an unrelated light-blue drafting world. Now the Deck is the same object,
+ * unfolded to desk size.
+ *
+ * ATELIER LIGHT / DARK preserve the Deck's previous drafting-table look for
+ * anyone who prefers it, and keep the dark option the retired system's users
+ * relied on.
+ *
+ * RULES THIS FILE EXISTS TO KEEP
+ *
+ * 1. Tokens are the only colour API. A component that hardcodes a hex cannot
+ *    be skinned, and every skin after the first will break it.
+ *
+ * 2. Seed Packet refuses translucency, backdrop-filter, gradient bloom and
+ *    glow halos. Depth is stock, keylines and contact shadows. If a Seed Packet
+ *    surface starts reading as a floating glass card, it has left the system.
+ *
+ * 3. Ink discipline. Vermilion and chrome yellow are inks you STAMP WITH: they
+ *    fill shapes and carry paper-white text on top. They never set small text
+ *    on kraft, where vermilion is 2.5:1 and yellow is 1.08:1.
+ *
+ * 4. Never hue alone. The Seed Packet palette is red and green, and the product
+ *    commits to colourblind-safe status, so every state carries a shape as well
+ *    as an ink — a struck tick, a filled square in a keyline, a solid band
+ *    against a dashed one, or a word.
+ *
+ * 5. Small text sits on --at-paper. Seed Packet's --at-ink-faint is 8.79:1 on
+ *    paper and 4.68:1 on kraft panel stock, but only 3.36:1 on the ground —
+ *    which is why panels, not the ground, carry copy.
+ *
+ * Verified pairs (Seed Packet): ink/paper 15.38, ink-soft/paper 10.27,
+ * ink-faint/paper 8.79, ink/kraft 8.18, ink-soft/kraft 5.47, ink-faint/kraft
+ * 4.68, paper/viridian 6.72, paper/vermilion 4.67, ink/chrome-yellow 7.59.
+ */
+
+/* ---------------------------------------------------------------------------
+   Shared, skin-independent scale. Spacing and measure are layout decisions,
+   not skin decisions: switching skins must never reflow the Deck.
+   --------------------------------------------------------------------------- */
+:root, .atelier-ui {
+  --sk-space-1: 4px;
+  --at-space-1: var(--sk-space-1);
+  --sk-space-2: 8px;
+  --at-space-2: var(--sk-space-2);
+  --sk-space-3: 12px;
+  --at-space-3: var(--sk-space-3);
+  --sk-space-4: 16px;
+  --at-space-4: var(--sk-space-4);
+  --sk-space-5: 24px;
+  --at-space-5: var(--sk-space-5);
+  --sk-space-6: 32px;
+  --at-space-6: var(--sk-space-6);
+  --sk-space-7: 48px;
+  --at-space-7: var(--sk-space-7);
+
+  --sk-gap: clamp(12px, 1.4vw, 20px);
+  --at-gap: var(--sk-gap);
+  --sk-gutter: clamp(14px, 1.8vw, 28px);
+  --at-gutter: var(--sk-gutter);
+  --sk-pane-inset: clamp(14px, 1.6vw, 24px);
+  --at-pane-inset: var(--sk-pane-inset);
+
+  --sk-page-max: 1800px;
+  --at-page-max: var(--sk-page-max);
+  --sk-desk-max: 100%;
+  --at-desk-max: var(--sk-desk-max);
+  --sk-workspace-max: 100%;
+  --at-workspace-max: var(--sk-workspace-max);
+  --sk-readable: 70ch;
+  --at-readable: var(--sk-readable);
+  --sk-rail: 380px;
+  --at-rail: var(--sk-rail);
+  --sk-master: 320px;
+  --at-master: var(--sk-master);
+  --sk-card-min: 260px;
+  --at-card-min: var(--sk-card-min);
+  --sk-touch: 44px;
+  --at-touch: var(--sk-touch);
+
+  /* Motion. Product UI transitions live at 150–220ms; users are in a task and
+     should not wait for choreography. */
+  --sk-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --at-ease: var(--sk-ease);
+  --sk-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --at-ease-out: var(--sk-ease-out);
+  --sk-dur-fast: 120ms;
+  --at-dur-fast: var(--sk-dur-fast);
+  --sk-dur: 180ms;
+  --at-dur: var(--sk-dur);
+  --sk-dur-slow: 260ms;
+  --at-dur-slow: var(--sk-dur-slow);
+}
+
+/* ---------------------------------------------------------------------------
+   Publishing the palette at the document root.
+   ---------------------------------------------------------------------------
+   `useDeckSkin` mirrors the active skin onto <html data-deck-skin>. Until now
+   nothing read that attribute: every token block was scoped to `.atelier-ui`
+   or `.nd-desk`, so a dialog rendered through a portal into <body> — which is
+   most of them — resolved every `--at-*` to nothing and fell back to whatever
+   colour it had hardcoded. That is why modals kept their own theme while the
+   Deck around them changed skin.
+
+   Each block below therefore also names `html[data-deck-skin="…"]`, so the
+   palette is inherited by the whole document and a portal is skinned like
+   anything else.
+   --------------------------------------------------------------------------- */
+
+/* ---------------------------------------------------------------------------
+   SEED PACKET — the default. Kraft stock under chromolitho inks.
+
+   Surface order, darkest to lightest: bg (kraft-deep, the desk) → paper-deep
+   (kraft, panel stock) → wash (kraft-lit, inset blocks and tracks) → paper
+   (the white label, where copy and controls live).
+   --------------------------------------------------------------------------- */
+/* The Note Desk carries the same skins without inheriting the Deck's control
+   resets, so each skin block names it alongside `.atelier-ui`. One palette,
+   two shells. */
+.atelier-ui,
+.nd-desk {
+  color-scheme: light;
+
+  --sk-bg: #ac8c5e;
+  --at-bg: var(--sk-bg);
+  --sk-paper: #f4e9d4;
+  --at-paper: var(--sk-paper);
+  --sk-paper-deep: #c6a87b;
+  --at-paper-deep: var(--sk-paper-deep);
+  --sk-paper-lit: #d9c09a;
+  --at-paper-lit: var(--sk-paper-lit);
+
+  --sk-ink: #17130c;
+  --at-ink: var(--sk-ink);
+  --sk-ink-soft: #3e3320;
+  --at-ink-soft: var(--sk-ink-soft);
+  --sk-ink-faint: #4a3d26;
+  --at-ink-faint: var(--sk-ink-faint);
+
+  --sk-line-soft: rgba(23, 19, 12, 0.24);
+  --at-line: var(--sk-line-soft);
+  --sk-line-strong: #17130c;
+  --at-line-strong: var(--sk-line-strong);
+
+  /* Primary action and current selection: viridian, the structural ink. */
+  --sk-umber: #1c5a44;
+  --at-umber: var(--sk-umber);
+  --sk-umber-deep: #164634;
+  --at-umber-deep: var(--sk-umber-deep);
+  --sk-on-umber: #f4e9d4;
+  --at-on-umber: var(--sk-on-umber);
+
+  /* Completion and the live state: vermilion, the stamp. */
+  --sk-moss: #c0331e;
+  --at-moss: var(--sk-moss);
+  --sk-on-moss: #f4e9d4;
+  --at-on-moss: var(--sk-on-moss);
+
+  /* Informational accent — labels, focus, keylines on selected rows. */
+  --sk-indigo: #164634;
+  --at-indigo: var(--sk-indigo);
+  --sk-on-indigo: #f4e9d4;
+  --at-on-indigo: var(--sk-on-indigo);
+
+  /* Attention marks only, never a surface. */
+  --sk-gold: #d89b0a;
+  --at-gold: var(--sk-gold);
+  --sk-on-gold: #17130c;
+  --at-on-gold: var(--sk-on-gold);
+
+  /* Words set in red on kraft: the one density of vermilion that passes. */
+  --sk-rose: #6f1b0e;
+  --at-rose: var(--sk-rose);
+  --sk-on-rose: #f4e9d4;
+  --at-on-rose: var(--sk-on-rose);
+
+  /* Agent and system: browned ink, so the accent inks stay meaningful. */
+  --sk-violet: #3e3320;
+  --at-violet: var(--sk-violet);
+  --sk-on-violet: #f4e9d4;
+  --at-on-violet: var(--sk-on-violet);
+
+  /* A wash is a white label stuck onto kraft. State also carries a keyline. */
+  --sk-wash-indigo: #f4e9d4;
+  --at-wash-indigo: var(--sk-wash-indigo);
+  --sk-wash-moss: #f4e9d4;
+  --at-wash-moss: var(--sk-wash-moss);
+  --sk-wash-gold: #f4e9d4;
+  --at-wash-gold: var(--sk-wash-gold);
+  --sk-wash-rose: #f4e9d4;
+  --at-wash-rose: var(--sk-wash-rose);
+  --sk-wash-violet: #f4e9d4;
+  --at-wash-violet: var(--sk-wash-violet);
+
+  --sk-on-ink: #f4e9d4;
+  --at-on-ink: var(--sk-on-ink);
+  --sk-on-night: #f4e9d4;
+  --at-on-night: var(--sk-on-night);
+  --sk-night: #17130c;
+  --at-night: var(--sk-night);
+  --sk-night-soft: #241d12;
+  --at-night-soft: var(--sk-night-soft);
+  --sk-cyan: #d89b0a;
+  --at-cyan: var(--sk-cyan);
+  --sk-lemon: #d89b0a;
+  --at-lemon: var(--sk-lemon);
+
+  /* Chrome: the sidebar and header band, printed on the same stock. */
+  --sk-chrome: #c6a87b;
+  --at-chrome: var(--sk-chrome);
+  --sk-chrome-soft: #d9c09a;
+  --at-chrome-soft: var(--sk-chrome-soft);
+  --sk-chrome-ink: #17130c;
+  --at-chrome-ink: var(--sk-chrome-ink);
+  --sk-chrome-muted: #3e3320;
+  --at-chrome-muted: var(--sk-chrome-muted);
+  --sk-chrome-line: #17130c;
+  --at-chrome-line: var(--sk-chrome-line);
+  --sk-chrome-accent: #1c5a44;
+  --at-chrome-accent: var(--sk-chrome-accent);
+  --sk-chrome-track: #ac8c5e;
+  --at-chrome-track: var(--sk-chrome-track);
+
+  /* Material. Printed matter is cut, not rounded. */
+  --sk-radius: 2px;
+  --at-radius: var(--sk-radius);
+  --sk-radius-sm: 1px;
+  --at-radius-sm: var(--sk-radius-sm);
+  --sk-keyline: 1.5px;
+  --at-keyline: var(--sk-keyline);
+  --sk-cut: none;
+  --at-cut: var(--sk-cut);
+
+  /* The double rule every packet carries: the system's signature. */
+  --sk-frame: inset 0 0 0 1px rgba(23, 19, 12, 0.16);
+  --at-frame: var(--sk-frame);
+  --sk-frame-inset: 5px;
+  --at-frame-inset: var(--sk-frame-inset);
+
+  /* Contact shadows: an offset and a soft blur, never a halo. */
+  --sk-shadow-card: 0 2px 3px -2px rgba(23, 19, 12, 0.42);
+  --at-shadow-card: var(--sk-shadow-card);
+  --sk-shadow-raised: 0 10px 18px -10px rgba(23, 19, 12, 0.55), 0 2px 4px -2px rgba(23, 19, 12, 0.4);
+  --at-shadow-raised: var(--sk-shadow-raised);
+  --sk-shadow-overlay: 0 20px 34px -14px rgba(23, 19, 12, 0.62), 0 4px 8px -4px rgba(23, 19, 12, 0.48);
+  --at-shadow-overlay: var(--sk-shadow-overlay);
+  /* Dialog and palette scrim. Opaque-feeling, never a blur. */
+  --sk-scrim: rgba(23, 19, 12, 0.52);
+  --at-scrim: var(--sk-scrim);
+
+  /* Stock catches light instead of reading as flat fill. */
+  --at-grain:
+    repeating-linear-gradient(90deg, rgba(23, 19, 12, 0.035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, rgba(244, 233, 212, 0.05) 0 1px, transparent 1px 4px);
+
+  --sk-font-display: Anton, "Arial Narrow", sans-serif;
+  --at-font-display: var(--sk-font-display);
+  --sk-font-body: Archivo, ui-sans-serif, system-ui, sans-serif;
+  --at-font-body: var(--sk-font-body);
+  --sk-font-label: Anton, "Arial Narrow", sans-serif;
+  --at-font-label: var(--sk-font-label);
+  --sk-display-transform: uppercase;
+  --at-display-transform: var(--sk-display-transform);
+  --sk-display-tracking: 0.055em;
+  --at-display-tracking: var(--sk-display-tracking);
+  --sk-display-weight: 400;
+  --at-display-weight: var(--sk-display-weight);
+  --sk-label-tracking: 0.14em;
+  --at-label-tracking: var(--sk-label-tracking);
+  --sk-label-weight: 400;
+  --at-label-weight: var(--sk-label-weight);
+}
+
+/* ---------------------------------------------------------------------------
+   ATELIER LIGHT — the Deck's previous drafting-table world, preserved.
+   --------------------------------------------------------------------------- */
+
+/* ---------------------------------------------------------------------------
+   ATELIER DARK — the same drafting world under a lamp.
+   --------------------------------------------------------------------------- */
+
+/* ---------------------------------------------------------------------------
+   STARLIGHT VOYAGE — contract tokens (opaque values for the contract and
+   contrast checks). Glass, chrome and scene live in styles/skin/starlight.css.
+   --------------------------------------------------------------------------- */
+.atelier-ui[data-skin="starlight-voyage"],
+.nd-desk[data-skin="starlight-voyage"],
+html[data-deck-skin="starlight-voyage"],
+html[data-skin="starlight-voyage"] {
+  color-scheme: dark;
+  --sk-bg: #050817;
+  --sk-surface: #121a3e;
+  --sk-surface-raised: #1a2352;
+  --sk-ink: #eef2fb;
+  --sk-ink-soft: #b3bddc;
+  --sk-line: #6f7db3;
+  --sk-accent: #eef2fb;
+  --sk-on-accent: #121733;
+  --sk-success: #5fe3ff;
+  --sk-on-success: #121733;
+  --sk-warn: #f1c56c;
+  --sk-on-warn: #121733;
+  --sk-danger: #ff7a9a;
+  --sk-on-danger: #121733;
+  --sk-focus: #5fe3ff;
+  --sk-radius-s: 3px;
+  --sk-radius-m: 6px;
+  --sk-radius-l: 4px;
+  --sk-radius-xl: 6px;
+  --sk-radius-pill: 999px;
+  --sk-shadow-1: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px -12px rgba(0, 0, 0, 0.8);
+  --sk-shadow-2: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.9);
+  --sk-font-display: Archivo, Manrope, ui-sans-serif, system-ui, sans-serif;
+  --sk-font-body: Manrope, ui-sans-serif, system-ui, sans-serif;
+  --sk-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --sk-motion-fast: 120ms;
+  --sk-motion-base: 200ms;
+  --sk-motion-slow: 320ms;
+  --sk-row-bg: #0f163a;
+  --sk-row-ink: #eef2fb;
+  --sk-row-next: #16294c;
+}
+
+/* ---------------------------------------------------------------------------
+   FIELD PROTOCOL — contract tokens. Chrome, scene and VFX live in styles/skin/field-protocol.css.
+   --------------------------------------------------------------------------- */
+.atelier-ui[data-skin="field-protocol"],
+.nd-desk[data-skin="field-protocol"],
+html[data-deck-skin="field-protocol"],
+html[data-skin="field-protocol"] {
+  color-scheme: dark;
+  --sk-bg: #14171c;
+  --sk-surface: #1d2127;
+  --sk-surface-raised: #262b33;
+  --sk-ink: #eceae4;
+  --sk-ink-soft: #b4b6b8;
+  --sk-line: #7c8088;
+  --sk-accent: #ffd60a;
+  --sk-on-accent: #15171b;
+  --sk-success: #7ee0b0;
+  --sk-on-success: #15171b;
+  --sk-warn: #ffb020;
+  --sk-on-warn: #15171b;
+  --sk-danger: #ff5d5d;
+  --sk-on-danger: #15171b;
+  --sk-focus: #ffd60a;
+  --sk-radius-s: 0px;
+  --sk-radius-m: 2px;
+  --sk-radius-l: 2px;
+  --sk-radius-xl: 3px;
+  --sk-shadow-1: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 6px 16px -8px rgba(0, 0, 0, 0.8);
+  --sk-shadow-2: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 16px 36px -16px rgba(0, 0, 0, 0.9);
+  --sk-font-display: Archivo, Manrope, ui-sans-serif, system-ui, sans-serif;
+  --sk-font-body: Manrope, ui-sans-serif, system-ui, sans-serif;
+  --sk-row-bg: #191c21;
+  --sk-row-ink: #eceae4;
+  --sk-row-next: #2a2a1e;
+  --sk-radius-pill: 999px;
+  --sk-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --sk-motion-fast: 120ms;
+  --sk-motion-base: 200ms;
+  --sk-motion-slow: 320ms;
+}
+
+/* ---------------------------------------------------------------------------
+   MOCHI POP — contract tokens. Chrome, scene and VFX live in styles/skin/mochi-pop.css.
+   --------------------------------------------------------------------------- */
+
+/* ---------------------------------------------------------------------------
+   COZY PAPER — contract tokens (values from unity-port/ui/tokens.json).
+   Painted 9-slice chrome lives in styles/skin/cozy-paper.css.
+   --------------------------------------------------------------------------- */
+.atelier-ui[data-skin="cozy-paper"],
+.nd-desk[data-skin="cozy-paper"],
+html[data-deck-skin="cozy-paper"],
+html[data-skin="cozy-paper"] {
+  color-scheme: light;
+  --sk-bg: #fff6e8;
+  --sk-surface: #fffcf6;
+  --sk-surface-raised: #ffffff;
+  --sk-ink: #503b38;
+  --sk-ink-soft: #78615a;
+  --sk-line: #9c7b6e;
+  --sk-accent: #8c3d49;
+  --sk-on-accent: #ffffff;
+  --sk-success: #3f6e3a;
+  --sk-on-success: #ffffff;
+  --sk-warn: #8a5a00;
+  --sk-on-warn: #ffffff;
+  --sk-danger: #993c40;
+  --sk-on-danger: #ffffff;
+  --sk-focus: #763b62;
+  --sk-radius-s: 10px;
+  --sk-radius-m: 16px;
+  --sk-radius-l: 24px;
+  --sk-radius-xl: 28px;
+  --sk-shadow-1: 0 2px 0 rgba(219, 185, 167, 0.55), 0 8px 18px -12px rgba(80, 59, 56, 0.35);
+  --sk-shadow-2: 0 3px 0 rgba(219, 185, 167, 0.6), 0 16px 30px -16px rgba(80, 59, 56, 0.4);
+  --sk-font-display: "Trebuchet MS", Verdana, sans-serif;
+  --sk-font-body: "Trebuchet MS", Verdana, sans-serif;
+  --sk-row-bg: #fffaf0;
+  --sk-row-ink: #503b38;
+  --sk-row-next: #eef5e6;
+  --sk-radius-pill: 999px;
+  --sk-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --sk-motion-fast: 100ms;
+  --sk-motion-base: 200ms;
+  --sk-motion-slow: 320ms;
+}
+
+/* ---------------------------------------------------------------------------
+   Skin-driven primitives.
+
+   The Deck's markup uses Tailwind utilities heavily, so a handful of utilities
+   have to be re-pointed at skin tokens. `.atelier-ui .x` (0,2,0) outranks
+   Tailwind's `.x` (0,1,0) without !important.
+   --------------------------------------------------------------------------- */
+.atelier-ui {
+  font-family: var(--at-font-body);
+}
+
+/* Micro uppercase labels are the packet's field labels under Seed Packet and
+   drafting monospace under Atelier. Same job, different lettering. */
+.atelier-ui .font-mono {
+  font-family: var(--at-font-label);
+  font-weight: var(--at-label-weight);
+  letter-spacing: var(--at-label-tracking);
+}
+
+/* Anton has no weights; asking for 900 synthesises a smear. */
+
+/* Numbers must not jitter: a countdown or a count that reflows reads as broken. */
+.atelier-ui .tabular-nums,
+.atelier-ui output,
+.atelier-ui time {
+  font-variant-numeric: tabular-nums;
+}
+
+.at-display {
+  font-family: var(--at-font-display);
+  font-weight: var(--at-display-weight);
+  letter-spacing: var(--at-display-tracking);
+  text-transform: var(--at-display-transform);
+  line-height: 1.05;
+}
+
+/* A fill and the ink placed on it are one material decision. Use this helper
+   for new filled controls instead of applying the two halves independently. */
+.at-fill[data-tone="umber"] { --at-fill-color: var(--at-umber); --at-fill-ink: var(--at-on-umber); }
+.at-fill[data-tone="moss"] { --at-fill-color: var(--at-moss); --at-fill-ink: var(--at-on-moss); }
+.at-fill[data-tone="indigo"] { --at-fill-color: var(--at-indigo); --at-fill-ink: var(--at-on-indigo); }
+.at-fill[data-tone="gold"] { --at-fill-color: var(--at-gold); --at-fill-ink: var(--at-on-gold); }
+.at-fill[data-tone="rose"] { --at-fill-color: var(--at-rose); --at-fill-ink: var(--at-on-rose); }
+.at-fill[data-tone="violet"] { --at-fill-color: var(--at-violet); --at-fill-ink: var(--at-on-violet); }
+.at-fill[data-tone="ink"] { --at-fill-color: var(--at-ink); --at-fill-ink: var(--at-on-ink); }
+.at-fill[data-tone="night"] { --at-fill-color: var(--at-night); --at-fill-ink: var(--at-on-night); }
+.at-fill {
+  background-color: var(--at-fill-color);
+  color: var(--at-fill-ink);
+}
+
+/* Existing Deck markup has a few Tailwind arbitrary-background utilities. Keep
+   those fills self-paired until their call sites can adopt `.at-fill`. */
+.atelier-ui [class~="bg-[var(--at-umber)]"] { color: var(--at-on-umber); }
+.atelier-ui [class~="bg-[var(--at-moss)]"] { color: var(--at-on-moss); }
+.atelier-ui [class~="bg-[var(--at-indigo)]"] { color: var(--at-on-indigo); }
+.atelier-ui [class~="bg-[var(--at-gold)]"] { color: var(--at-on-gold); }
+.atelier-ui [class~="bg-[var(--at-rose)]"] { color: var(--at-on-rose); }
+.atelier-ui [class~="bg-[var(--at-violet)]"] { color: var(--at-on-violet); }
+.atelier-ui [class~="bg-[var(--at-ink)]"] { color: var(--at-on-ink); }
+.atelier-ui [class~="bg-[var(--at-night)]"] { color: var(--at-on-night); }
+
+/* Stock. Applied to panels so the surface catches light; a no-op in the
+   Atelier skins, where --at-grain is `none`. */
+.at-stock {
+  background-color: var(--at-paper-deep);
+  background-image: var(--at-grain);
+}
+
+/* The printed object: keyline, inner rule, contact shadow. One class so a
+   panel's material lives in the skin rather than in six Tailwind utilities. */
+.at-object {
+  border: var(--at-keyline) solid var(--at-line-strong);
+  border-radius: var(--at-radius);
+  background-color: var(--at-paper);
+  background-image: var(--at-grain);
+  box-shadow: var(--at-frame), var(--at-shadow-card);
+}
+
+.at-object-raised {
+  box-shadow: var(--at-frame), var(--at-shadow-raised);
+}
+
+.at-object-overlay {
+  border: var(--at-keyline) solid var(--at-line-strong);
+  border-radius: var(--at-radius);
+  background-color: var(--at-paper);
+  background-image: var(--at-grain);
+  box-shadow: var(--at-frame), var(--at-shadow-overlay);
+}
+
+/* One focus treatment across the Deck. Ink on stock is 8.18:1 under Seed
+   Packet, so the ring is legible without a glow. */
+.atelier-ui :focus-visible {
+  outline: 2px solid var(--at-chrome-accent);
+  outline-offset: 2px;
+}
+
+/* Reduced motion is a binding product commitment, not a nicety: this audience
+   is explicitly ADHD-adjacent. Idle and celebratory movement stops; a state
+   change may still cross-fade, because an instant swap reads as a glitch. */
+@media (prefers-reduced-motion: reduce) {
+  .atelier-ui *,
+  .atelier-ui *::before,
+  .atelier-ui *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 80ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Skin picker. A one-of-three setting, so the menu is a radiogroup: arrow keys
+   change the choice, Escape closes, and the swatch shows the stock and the two
+   inks so the choice is legible before it is applied.
+   --------------------------------------------------------------------------- */
+
+.dsp-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.dsp-trigger {
+  display: grid;
+  width: 100%;
+  min-height: var(--at-touch);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--at-space-2);
+  border: 1px solid var(--at-chrome-line);
+  border-radius: var(--at-radius);
+  background: var(--at-chrome-soft);
+  padding-inline: var(--at-space-2);
+  color: var(--at-chrome-ink);
+  text-align: left;
+  transition: background-color var(--at-dur) var(--at-ease);
+}
+
+.dsp-trigger:hover {
+  background: var(--at-paper);
+}
+
+.dsp-trigger-icon {
+  flex: none;
+  color: var(--at-chrome-accent);
+}
+
+.dsp-trigger-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.dsp-trigger-copy small {
+  color: var(--at-chrome-muted);
+  font-family: var(--at-font-label);
+  font-size: 0.75rem;
+  font-weight: var(--at-label-weight);
+  letter-spacing: var(--at-label-tracking);
+  text-transform: uppercase;
+}
+
+.dsp-trigger-copy strong {
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The compact variant is an icon button in the header on narrow windows. */
+.dsp-trigger-compact {
+  display: grid;
+  width: var(--at-touch);
+  min-width: var(--at-touch);
+  /* M8: the base trigger is a three-column grid; without this the icon sat in column one, off-centre. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  place-content: center;
+  padding: 0;
+}
+
+.dsp-trigger-compact > .dsp-trigger-icon {
+  grid-area: 1 / 1;
+  margin: 0;
+}
+
+.dsp-trigger-compact > .sr-only {
+  position: absolute;
+}
+
+.dsp-swatch,
+.dsp-option-swatch {
+  display: flex;
+  flex: none;
+  overflow: hidden;
+  border: 1px solid var(--at-line-strong);
+  border-radius: var(--at-radius-sm);
+}
+
+.dsp-swatch i,
+.dsp-option-swatch i {
+  display: block;
+  width: 9px;
+  height: 18px;
+}
+
+.dsp-option-swatch i {
+  width: 12px;
+  height: 30px;
+}
+
+.dsp-menu {
+  position: absolute;
+  z-index: 60;
+  bottom: calc(100% + var(--at-space-2));
+  left: 0;
+  display: grid;
+  width: max(240px, 100%);
+  gap: 2px;
+  padding: var(--at-space-2);
+}
+
+/* In the header the picker hangs down and right-aligns to the button. */
+.dsp-trigger-compact + .dsp-menu {
+  top: calc(100% + var(--at-space-2));
+  right: 0;
+  bottom: auto;
+  left: auto;
+  width: 262px;
+}
+
+.dsp-menu-title {
+  padding: 2px var(--at-space-1) var(--at-space-2);
+  color: var(--at-ink-soft);
+  font-family: var(--at-font-label);
+  font-size: 0.75rem;
+  font-weight: var(--at-label-weight);
+  letter-spacing: var(--at-label-tracking);
+  text-transform: uppercase;
+}
+
+.dsp-option {
+  display: grid;
+  min-height: 46px;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--at-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--at-radius);
+  padding: var(--at-space-1) var(--at-space-2);
+  color: var(--at-ink);
+  text-align: left;
+  transition: background-color var(--at-dur) var(--at-ease), border-color var(--at-dur) var(--at-ease);
+}
+
+.dsp-option:hover {
+  background: var(--at-paper-lit);
+}
+
+/* The chosen skin carries a keyline and a tick, not only a fill. */
+.dsp-option[aria-checked="true"] {
+  border-color: var(--at-line-strong);
+  background: var(--at-paper-lit);
+}
+
+.dsp-option-copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.dsp-option-copy strong {
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.dsp-option-copy small {
+  color: var(--at-ink-soft);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.dsp-option-mark {
+  display: grid;
+  width: 20px;
+  flex: none;
+  place-items: center;
+  color: var(--at-umber);
+}
+
+/* ---------------------------------------------------------------------------
+   Callout. An inset block of secondary information inside a panel.
+
+   These used to be marked with a 4px coloured left border, which is a costume:
+   it reads as a chat-app quote bar rather than printed matter, and it leaves the
+   block's other three edges unresolved. Here the block is a proper printed
+   object — full ink keyline on stock — and the accent is a band across its head,
+   the same way the Backpack lanes and the panel headers carry theirs.
+   --------------------------------------------------------------------------- */
+.at-callout {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--at-keyline) solid var(--at-line-strong);
+  border-radius: var(--at-radius);
+  background-color: var(--at-paper-deep);
+  background-image: var(--at-grain);
+  /* The band is drawn inside the keyline so the corner radius stays one clean
+     cut instead of a thick border mitring against a thin one. */
+  box-shadow: inset 0 3px 0 var(--at-callout-tone, var(--at-indigo));
+}
+
+.at-callout[data-tone="indigo"] { --at-callout-tone: var(--at-indigo); }
+.at-callout[data-tone="violet"] { --at-callout-tone: var(--at-violet); }
+.at-callout[data-tone="gold"] { --at-callout-tone: var(--at-gold); }
+.at-callout[data-tone="moss"] { --at-callout-tone: var(--at-moss); }
+.at-callout[data-tone="rose"] { --at-callout-tone: var(--at-rose); }
+
+/* A callout on label paper rather than stock, for use inside an already-stocked
+   panel where a second stock layer would flatten the hierarchy. */
+.at-callout-paper {
+  background-color: var(--at-paper);
+}
+
+/* ---------------------------------------------------------------------------
+   Control labels never break mid-word.
+
+   The Deck's reset puts `overflow-wrap: anywhere` on every span so a pasted URL
+   cannot blow out a column. Inside a control that is wrong: a six-letter tab
+   label rendered as "ACTIV / E" reads as a broken build. Prose keeps the reset;
+   controls opt out and wrap at spaces like type is supposed to.
+   --------------------------------------------------------------------------- */
+.atelier-ui :where(button, [role="tab"], [role="option"], [role="radio"], [role="menuitem"]) > span,
+.atelier-ui :where(button, [role="tab"]) > span > span {
+  overflow-wrap: normal;
+}
+
+[data-swatch="sunlit-cloudmint"] { --sk-swatch-stock: #fafdff; --sk-swatch-ink: #1f354d; --sk-swatch-mark: #3ac6a2; }
+
+/* Cloudmint base roles; generated asset treatments live in the app skin. */
+
+/* Each preview owns its palette, independent of the selected skin. */
+[data-swatch="cloudmint-breeze"] { --sk-swatch-stock: #edf9ff; --sk-swatch-ink: #24496b; --sk-swatch-mark: #4abfa7; }
+[data-swatch="seed-packet"] { --sk-swatch-stock: #c6a87b; --sk-swatch-ink: #1c5a44; --sk-swatch-mark: #c0331e; }
+[data-swatch="atelier-light"] { --sk-swatch-stock: #e9eef2; --sk-swatch-ink: #1560c8; --sk-swatch-mark: #d03424; }
+[data-swatch="atelier-dark"] { --sk-swatch-stock: #07131e; --sk-swatch-ink: #28d6e2; --sk-swatch-mark: #ff5a43; }
+[data-swatch="starlight-voyage"] { --sk-swatch-stock: #0b1030; --sk-swatch-ink: #eef2fb; --sk-swatch-mark: #5fe3ff; }
+[data-swatch="field-protocol"] { --sk-swatch-stock: #14171c; --sk-swatch-ink: #eceae4; --sk-swatch-mark: #ffd60a; }
+[data-swatch="mochi-pop"] { --sk-swatch-stock: #fff6e4; --sk-swatch-ink: #3f3426; --sk-swatch-mark: #ffd75e; }
+[data-swatch="cozy-paper"] { --sk-swatch-stock: #fff6e8; --sk-swatch-ink: #503b38; --sk-swatch-mark: #ff8e8a; }
+
+.dsp-option[aria-checked="true"]{border-color:var(--sk-accent);box-shadow:inset 0 0 0 1px var(--sk-accent)}
+
+[data-swatch="pop-tactical"] { --sk-swatch-stock: #FAFCFF; --sk-swatch-ink: #131E3D; --sk-swatch-mark: #39D2FF; }

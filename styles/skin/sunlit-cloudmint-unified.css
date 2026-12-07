@@ -1,0 +1,491 @@
+/* ==========================================================================
+   LifeQuest Unified Design System — Phase 1 (Sunlit Cloudmint + Starlight Dark)
+   Drop into: styles/skin/sunlit-cloudmint-unified.css
+   Import LAST inside your skin layer order so it cleanly overrides legacy tokens.
+   ========================================================================== */
+
+:root {
+  --lq-mint-check-ink: #103a2e;
+  --lq-surface-well: var(--lq-surface-muted);
+  /* ---- Core Palette ---- */
+  --lq-bg:               #EAF5FD;
+  --lq-surface-pearl:    #FAFDFF;
+  --lq-surface-card:     #FFFFFF;
+  --lq-surface-tint:     #EFF8FF;
+  --lq-surface-muted:    #E2ECF3;
+  --lq-border:           #D4E6F4;
+  --lq-border-strong:    #B9D6EC;
+
+  --lq-ink:              #1F354D;
+  --lq-ink-soft:         #536E8A;
+  --lq-ink-muted:        #7791AB;
+  --lq-ink-disabled:     #8BA3B9;
+
+  --lq-sky:              #38AEF8;
+  --lq-sky-deep:         #1D8AD8;
+  --lq-sky-soft:         #E1F3FF;
+
+  --lq-mint:             #3AC6A2;
+  --lq-mint-deep:        #239E7F;
+  --lq-mint-soft:        #DFF6EE;
+
+  --lq-gold:             #F6B73C;
+  --lq-gold-deep:        #D98B16;
+  --lq-gold-soft:        #FFF4D9;
+  --lq-gold-ink:         #4A2C05;
+
+  --lq-peach:            #FF8FAB;
+  --lq-peach-deep:       #E05A7E;
+  --lq-peach-soft:       #FFE8EE;
+
+  --lq-danger:           #D94A64;
+  --lq-scrim:            rgba(24, 52, 78, 0.36);
+
+  /* ---- Shape & Elevation ---- */
+  --lq-r-xs:             8px;
+  --lq-r-sm:             12px;
+  --lq-r-md:             14px;
+  --lq-r-card:           18px;
+  --lq-r-sheet:          24px;
+  --lq-r-pill:           999px;
+
+  --lq-shadow-card:      0 4px 14px rgba(31, 53, 77, 0.08);
+  --lq-shadow-sheet:     0 14px 36px rgba(31, 53, 77, 0.16);
+  --lq-font-display:     "Poetsen One", "Quicksand", ui-rounded, system-ui, sans-serif;
+  --lq-font-body:        "Manrope", "Quicksand", system-ui, sans-serif;
+  --lq-font-mono:        "JetBrains Mono", ui-monospace, monospace;
+
+}
+
+/* Apply the semantic mapping only to the Phase 1 skins. */
+html:root:not(.dark):not([data-skin]):not([data-deck-skin]),
+html:root[data-skin="starlight-voyage"],
+html:root[data-deck-skin="starlight-voyage"],
+.atelier-ui[data-skin="starlight-voyage"] {
+  /* ---- Unified --sk-* Contract Mapping ---- */
+  --sk-bg:               var(--lq-bg);
+  --sk-surface:          var(--lq-surface-pearl);
+  --sk-surface-raised:   var(--lq-surface-card);
+  --sk-sheet-solid:      var(--lq-surface-pearl);
+  --sk-sheet-bg:         rgba(250, 253, 255, 0.96);
+  --sk-sheet-line:       var(--lq-border-strong);
+  --sk-sheet-ink:        var(--lq-ink);
+  --sk-sheet-radius:     var(--lq-r-sheet);
+  --sk-sheet-shadow:     var(--lq-shadow-sheet);
+
+  --sk-card-bg:          var(--lq-surface-card);
+  --sk-card-line:        var(--lq-border);
+  --sk-card-ink:         var(--lq-ink);
+  --sk-card-radius:      var(--lq-r-card);
+  --sk-card-shadow:      var(--lq-shadow-card);
+
+  --sk-line:             var(--lq-border);
+  --sk-line-strong:      var(--lq-border-strong);
+  --sk-keyline:          1px;
+
+  --sk-ink:              var(--lq-ink);
+  --sk-ink-soft:         var(--lq-ink-soft);
+  --sk-ink-faint:        var(--lq-ink-muted);
+
+  --sk-accent:           var(--lq-mint-deep);
+  --sk-on-accent:        #FFFFFF;
+  --sk-accent-ink:       var(--lq-mint-deep);
+  --sk-focus:            var(--lq-sky);
+
+  --sk-success:          var(--lq-mint-deep);
+  --sk-on-success:       #FFFFFF;
+  --sk-warn:             var(--lq-gold-deep);
+  --sk-gold:             var(--lq-gold);
+  --sk-danger:           var(--lq-danger);
+  --sk-on-danger:        #FFFFFF;
+  --sk-rose:             var(--lq-peach-deep);
+
+  --sk-button-bg:        var(--lq-surface-pearl);
+  --sk-button-line:      var(--lq-border-strong);
+  --sk-button-ink:       var(--lq-ink);
+  --sk-button-accent:    var(--lq-gold);
+  --sk-button-on-accent: var(--lq-gold-ink);
+  --sk-button-radius:    var(--lq-r-md);
+
+  --sk-field-bg:         var(--lq-surface-tint);
+  --sk-field-line:       var(--lq-border-strong);
+  --sk-field-ink:        var(--lq-ink);
+  --sk-field-radius:     var(--lq-r-md);
+
+  --sk-chip-bg:          var(--lq-surface-tint);
+  --sk-chip-line:        var(--lq-border);
+  --sk-chip-ink:         var(--lq-ink);
+  --sk-chip-accent:      var(--lq-sky);
+  --sk-chip-on-accent:   #FFFFFF;
+  --sk-chip-radius:      var(--lq-r-pill);
+
+  --sk-badge-bg:         var(--lq-mint-soft);
+  --sk-badge-ink:        var(--lq-mint-deep);
+  --sk-badge-radius:     var(--lq-r-pill);
+
+  --sk-radius:           var(--lq-r-card);
+  --sk-radius-s:         var(--lq-r-xs);
+  --sk-radius-sm:        var(--lq-r-sm);
+  --sk-radius-m:         var(--lq-r-md);
+  --sk-radius-l:         var(--lq-r-sheet);
+  --sk-radius-pill:      var(--lq-r-pill);
+
+  --sk-shadow-1:         var(--lq-shadow-card);
+  --sk-shadow-2:         var(--lq-shadow-sheet);
+  --sk-font-display:     var(--lq-font-display);
+  --sk-font-body:        var(--lq-font-body);
+  --sk-font-label:       var(--lq-font-body);
+  --sk-font-mono:        var(--lq-font-mono);
+  --sk-progress-line:    var(--lq-border-strong);
+  --sk-progress-accent:  var(--lq-mint-deep);
+  --sk-chrome:          var(--lq-surface-pearl);
+  --sk-chrome-soft:     var(--lq-surface-tint);
+  --sk-chrome-line:     var(--lq-border);
+  --sk-chrome-ink:      var(--lq-ink);
+  --sk-chrome-muted:    var(--lq-ink-soft);
+  --sk-chrome-accent:   var(--lq-mint-deep);
+  --sk-glass-bg:       var(--lq-surface-pearl);
+  --sk-glass-ink:      var(--lq-ink);
+  --sk-glass-rim:      var(--lq-border-strong);
+  --sk-display-weight:   700;
+  --sk-display-tracking: -0.01em;
+  --sk-display-transform: none;
+  --sk-cut:              none; /* Retires sharp polygon chamfer clip-paths */
+  --sk-grain:            none;
+
+  /* ---- Legacy Token Bridge (eliminates clashing slate/kraft leaks) ---- */
+  --bg-app:              var(--lq-bg);
+  --bg-surface:          var(--lq-surface-card);
+  --bg-surface-hover:    var(--lq-surface-tint);
+  --text-primary:        var(--lq-ink);
+  --text-secondary:      var(--lq-ink-soft);
+  --text-tertiary:       var(--lq-ink-muted);
+  --window-bg:           var(--lq-surface-pearl);
+  --window-header-bg:    var(--lq-surface-tint);
+  --window-content-bg:   var(--lq-surface-card);
+  --surface-input:       var(--lq-surface-tint);
+  --surface-input-hover: var(--lq-surface-card);
+  --at-line:             var(--lq-border);
+  color-scheme:          light;
+}
+
+/* ==========================================================================
+   Starlight Voyage — Official Dark Counterpart
+   ========================================================================== */
+html:root.dark[data-skin="starlight-voyage"],
+html:root[data-skin="starlight-voyage"],
+html:root[data-deck-skin="starlight-voyage"],
+.atelier-ui[data-skin="starlight-voyage"] {
+  --lq-bg:               #0F172A;
+  --lq-surface-pearl:    #162238;
+  --lq-surface-card:     #1C2B45;
+  --lq-surface-tint:     #223454;
+  --lq-surface-muted:    #283B5E;
+  --lq-border:           #2F456E;
+  --lq-border-strong:    #425E91;
+
+  --lq-ink:              #F1F7FF;
+  --lq-ink-soft:         #B3C7E0;
+  --lq-ink-muted:        #839CB8;
+  --lq-ink-disabled:     #5F7694;
+
+  --lq-sky:              #56BFFF;
+  --lq-sky-deep:         #2794E0;
+  --lq-sky-soft:         rgba(86, 191, 255, 0.16);
+
+  --lq-mint:             #48D8B3;
+  --lq-mint-deep:        #28A988;
+  --lq-mint-soft:        rgba(72, 216, 179, 0.16);
+
+  --lq-gold:             #FFC95C;
+  --lq-gold-deep:        #D9951E;
+  --lq-gold-soft:        rgba(255, 201, 92, 0.16);
+  --lq-gold-ink:         #2B1902;
+
+  --lq-peach:            #FF9EB7;
+  --lq-peach-deep:       #E06384;
+  --lq-peach-soft:       rgba(255, 158, 183, 0.16);
+
+  --lq-danger:           #FF758F;
+  --lq-scrim:            rgba(7, 12, 24, 0.62);
+
+  --lq-shadow-card:      0 4px 16px rgba(4, 9, 20, 0.35);
+  --lq-shadow-sheet:     0 18px 42px rgba(4, 9, 20, 0.55);
+
+  --sk-sheet-bg:         rgba(22, 34, 56, 0.96);
+  --sk-accent:           var(--lq-mint);
+  --sk-on-accent:        #0A221C;
+  --sk-accent-ink:       var(--lq-mint);
+  --sk-badge-bg:         var(--lq-mint-soft);
+  --sk-badge-ink:        var(--lq-mint);
+  color-scheme:          dark;
+}
+
+/* ==========================================================================
+   Global Shape & Anti-Stretch Fixes
+   ========================================================================== */
+
+/* 1. Retire chamfered polygon clip-paths so Tauri matches Unity's soft rounded world */
+.atelier-ui .at-panel,
+.atelier-ui .at-panel::after,
+.atelier-ui .at-avatar-frame,
+.atelier-ui .at-speech,
+.atelier-ui .id-mode-tabs button,
+.atelier-ui .id-source-tabs button,
+.atelier-ui .id-load-older,
+.atelier-ui .id-calendar > header > button,
+.atelier-ui .id-calendar-grid > button[aria-pressed="true"],
+.atelier-ui .id-reader-header > strong,
+.atelier-ui .id-day-nav nav button,
+.atelier-ui .id-notes-archive nav button,
+.atelier-ui .id-edit,
+.atelier-ui .id-composer-actions button {
+  clip-path: none !important;
+  border-radius: var(--lq-r-card);
+}
+
+.atelier-ui .at-panel::after {
+  display: none; /* Remove double inner wireframe line */
+}
+
+/* 3. Tactile 3D Cushion Buttons (CSS twin of Unity Btn_Cushion_*.png — zero bitmap scaling cracks!) */
+.lq-cloud-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--lq-r-md);
+  font-family: var(--lq-font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.1;
+  cursor: pointer;
+  user-select: none;
+}
+
+.lq-cloud-button:focus-visible {
+  outline: 3px solid var(--lq-sky);
+  outline-offset: 2px;
+}
+
+
+.lq-btn-gold {
+  background: linear-gradient(180deg, #FFCA57 0%, var(--lq-gold) 100%);
+  color: var(--lq-gold-ink);
+  border: 1.5px solid var(--lq-gold-deep);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.48), 0 3px 0 var(--lq-gold-deep);
+}
+.lq-btn-gold:active:not(:disabled) {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.3), 0 1px 0 var(--lq-gold-deep);
+}
+
+.lq-btn-mint {
+  background: linear-gradient(180deg, #52D8B5 0%, var(--lq-mint) 100%);
+  color: #FFFFFF;
+  border: 1.5px solid var(--lq-mint-deep);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.36), 0 3px 0 var(--lq-mint-deep);
+}
+.lq-btn-mint:active:not(:disabled) {
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 1px 0 var(--lq-mint-deep);
+}
+
+.lq-btn-sky {
+  background: linear-gradient(180deg, #5CC0FF 0%, var(--lq-sky) 100%);
+  color: #1F354D;
+  border: 1.5px solid var(--lq-sky-deep);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.36), 0 3px 0 var(--lq-sky-deep);
+}
+
+.lq-btn-cloud {
+  background: linear-gradient(180deg, var(--lq-surface-card) 0%, var(--lq-surface-pearl) 100%);
+  color: var(--lq-ink);
+  border: 1.5px solid var(--lq-border-strong);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65), 0 3px 0 var(--lq-border);
+}
+.lq-btn-cloud:hover:not(:disabled) {
+  border-color: var(--lq-sky);
+  background: var(--lq-surface-tint);
+}
+
+.lq-cloud-button:disabled {
+  background: var(--lq-surface-muted);
+  color: var(--lq-ink-disabled);
+  border: 1px solid var(--lq-border);
+  box-shadow: 0 2px 0 var(--lq-border);
+  cursor: not-allowed;
+}
+
+.lq-cloud-button.lq-focus-preset { min-width: 44px; padding-inline: 10px; }
+
+/* 4. Audit Fix: Focus Setup Dialog — ensures Start Focus is unmistakable primary CTA */
+.lq-focus-setup-cta {
+  width: 100%;
+  min-height: 48px;
+  font-size: 15px;
+}
+
+/* 5. Audit Fix: Prevent 420px Tauri module window horizontal overflow */
+@media (max-width: 540px) {
+  .full-game-menu,
+  .thank-you-popup,
+  .reward-rays,
+  .lq-focus-ready {
+    max-width: calc(100vw - 24px);
+    min-width: 0;
+  }
+}
+
+/* Keep the choice readable and easy to tap, including in short module windows. */
+.lq-focus-default-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--lq-border-strong);
+  border-radius: var(--lq-r-md);
+  background: var(--lq-surface-tint);
+  color: var(--lq-ink);
+  font-size: 14px;
+}
+html body .lq-focus-game .lq-focus-ready > .lq-focus-task-title {
+  margin: 10px 0 0;
+  padding: 0;
+  background: transparent;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.lq-focus-ribbon-slot {
+  display: flex;
+  justify-content: center;
+}
+.lq-focus-default-check {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+}
+html body .lq-focus-game .lq-focus-default-check > input[type="checkbox"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.lq-focus-default-face {
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--lq-border-strong);
+  border-radius: 5px;
+  color: var(--lq-mint-check-ink);
+  pointer-events: none;
+}
+.lq-focus-default-check input:checked + .lq-focus-default-face {
+  background: var(--lq-mint);
+  border-color: var(--lq-mint-deep);
+}
+.lq-focus-default-check input:focus-visible + .lq-focus-default-face {
+  outline: 2px solid var(--sk-focus);
+  outline-offset: 3px;
+}
+.lq-focus-default-check input:disabled + .lq-focus-default-face { opacity: .55; }
+.lq-focus-default-face svg { visibility: hidden; }
+.lq-focus-default-check input:checked + .lq-focus-default-face svg { visibility: visible; }
+@media (forced-colors: active) {
+  html body .lq-focus-game .lq-focus-default-check > input[type="checkbox"] { opacity: 1; }
+  .lq-focus-default-face { visibility: hidden; }
+  .lq-focus-default-check input:checked + .lq-focus-default-face svg { visibility: hidden; }
+}
+
+@media (min-width: 1024px) {
+  .lq-sidebar-scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  .lq-sidebar-footer {
+    display: grid;
+    flex: none;
+    gap: 8px;
+    min-width: 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--sk-chrome-line);
+  }
+}
+
+@media (max-width: 1023px) {
+  .lq-sidebar,
+  .lq-sidebar-footer { display: contents; }
+}
+
+.lq-sidebar-permission { display: none; }
+.lq-sidebar-windows {
+  position: fixed;
+  z-index: 9000;
+  inset: auto auto 16px 16px;
+  pointer-events: auto;
+}
+.lq-windows-menu,
+.lq-sidebar-permission-menu {
+  position: fixed;
+  z-index: 9001;
+  overflow-y: auto;
+  max-height: calc(100dvh - 24px);
+  max-width: calc(100vw - 24px);
+  bottom: 12px;
+  left: 12px;
+}
+.lq-windows-menu { bottom: 64px; }
+
+@media (min-width: 1024px) {
+  .lq-sidebar-permission { display: block; }
+  .lq-sidebar-windows { position: static; }
+  .lq-sidebar-windows > button { width: 100%; }
+  .lq-sidebar-permission-menu,
+  .lq-windows-menu[data-sidebar] {
+    left: 208px;
+    bottom: 12px;
+  }
+  .lq-sidebar-permission-menu { width: 320px; }
+  .lq-sidebar-permission-menu[data-rail-collapsed="true"] { left: 80px; }
+  .lq-sidebar-footer[data-rail-collapsed] :is(.lq-sidebar-permission-label, .lq-windows-label) { display: none; }
+  .lq-sidebar-footer[data-rail-collapsed] button { justify-content: center; }
+}
+@media (min-width: 1280px) {
+  .lq-sidebar-permission-menu[data-rail-collapsed="false"],
+  .lq-windows-menu[data-sidebar] { left: 232px; }
+}
+@media (max-width: 1023px) {
+  .lq-sidebar-permission-menu { display: none; }
+}
+
+.deskorb-stage .deskorb-dial {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.deskorb-stage .deskorb-dial::before { display: none; }
+.deskorb-stage .deskorb-ring-shell {
+  stroke: var(--lq-border-strong);
+}
+.deskorb-stage .deskorb-ring-track { stroke-dasharray: 3 5; }
+.deskorb-stage .deskorb-ring-value { stroke-linecap: round; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lq-cloud-button { transition: none; }
+}

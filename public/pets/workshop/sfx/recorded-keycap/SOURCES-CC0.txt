@@ -1,0 +1,14 @@
+BBits Companions — recorded Giant Fidget Keycap sounds
+
+The recordings listed below are CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+The sample WAVs are derivatives of those recordings and remain CC0, separate from the app's source terms.
+Edits: excerpted from public preview audio, mixed to mono, high-pass filtered, faded and level-matched.
+MX Brown uses explicitly recorded press and release sources. Other release sounds are shorter,
+quieter cuts from the same board's typing take; they are release approximations, not isolated releases.
+
+cherry-blue: EricsSoundschmiede — Mechanical Keyboard 'Cherry Blue Switches' — https://freesound.org/s/382057/
+cherry-brown: Foxfire- — Keyboard - Press down and Keyboard - Key release — https://freesound.org/s/570754/ and https://freesound.org/s/570755/
+cherry-black: ujonathan — leopold fc980m pd cherry mx black.flac — https://freesound.org/s/628325/
+cherry-red: handygaber — Keyboard clicking typing Cherry Red Mechanical — https://freesound.org/s/499773/
+topre-thock: grcekh — Keyboard Typing 2 (HHKB, Topre) — https://freesound.org/s/546033/
+creamy-thock: Techrul — Typing on a rainy 75 (specific switches not stated) — https://freesound.org/s/815614/

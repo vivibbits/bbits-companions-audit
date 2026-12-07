@@ -1,0 +1,394 @@
+/* LifeQuest MVP — Full-Mode Skin Parity + Sunlit Cloudmint Tokens
+ * Inherits Full Mode [data-skin="..."] CSS custom properties (--sk-*, --at-*, --sv-*, --mp-*)
+ * so switching themes in Settings or Shop transforms the entire MVP page, panels, tabs,
+ * typography, and DeskOrb instead of only styling the timer dial.
+ */
+
+.lq-mvp-root {
+  --mvp-bg: var(--sk-bg, radial-gradient(circle at 12% 10%, #EFF8FF 0%, #F7FCFA 55%, #FFF8EE 100%));
+  --mvp-surface: var(--sk-paper, #FFFFFF);
+  --mvp-surface-soft: var(--sk-paper-deep, #EFF8FF);
+  --mvp-glass-bg: color-mix(in srgb, var(--sk-paper, #FFFFFF) 92%, transparent);
+  --mvp-ink: var(--sk-ink, #1F354D);
+  --mvp-muted: var(--sk-ink-soft, #536E8A);
+  --mvp-border: var(--sk-line-soft, #D4E6F4);
+  --mvp-accent: var(--sk-umber, #38AEF8);
+  --mvp-on-accent: var(--sk-on-umber, #FFFFFF);
+  --mvp-mint: var(--sk-moss, #3AC6A2);
+  --mvp-on-mint: var(--sk-on-moss, #FFFFFF);
+  --mvp-gold: var(--sk-gold, #F6B73C);
+  --mvp-on-gold: var(--sk-on-gold, #4D2B00);
+  --mvp-shadow: 0 18px 40px -12px rgba(27, 64, 96, 0.16);
+  --mvp-lip: var(--sk-line-soft, #C4DCEE);
+
+  color: var(--mvp-ink);
+  background: var(--mvp-bg);
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.lq-mvp-root[data-skin="starlight-voyage"] {
+  --mvp-bg: radial-gradient(circle at 18% 12%, #2a2266 0%, #0b1030 48%, #050817 100%);
+  --mvp-surface: #121a3e;
+  --mvp-surface-soft: #1a2352;
+  --mvp-glass-bg: linear-gradient(180deg, rgba(26, 35, 82, 0.90) 0%, rgba(12, 18, 46, 0.92) 100%);
+  --mvp-ink: #eef2fb;
+  --mvp-muted: #b7c2e2;
+  --mvp-border: #3c4a80;
+  --mvp-accent: #5fe3ff;
+  --mvp-on-accent: #121733;
+  --mvp-mint: #6fe7c8;
+  --mvp-on-mint: #0e2420;
+  --mvp-gold: #f1c56c;
+  --mvp-on-gold: #1c1404;
+  --mvp-shadow: 0 22px 48px -12px rgba(2, 4, 16, 0.72), 0 0 0 1px rgba(95, 227, 255, 0.14);
+  --mvp-lip: #2b386b;
+}
+
+.lq-mvp-root .lq-display {
+  font-family: 'Quicksand', 'Manrope', sans-serif;
+}
+
+.lq-mvp-glass {
+  background: var(--mvp-glass-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1.5px solid var(--mvp-border);
+  box-shadow: var(--mvp-shadow);
+  color: var(--mvp-ink);
+}
+
+.lq-mvp-surface {
+  background: var(--mvp-surface);
+  border-color: var(--mvp-border);
+  color: var(--mvp-ink);
+}
+
+.lq-mvp-surface-soft {
+  background: var(--mvp-surface-soft);
+  border-color: var(--mvp-border);
+  color: var(--mvp-ink);
+}
+
+.lq-mvp-text {
+  color: var(--mvp-ink);
+}
+
+.lq-mvp-muted {
+  color: var(--mvp-muted);
+}
+
+.lq-mvp-border {
+  border-color: var(--mvp-border);
+}
+
+.lq-mvp-tab-bar {
+  background: var(--mvp-surface-soft);
+  border: 1px solid var(--mvp-border);
+}
+
+.lq-mvp-tab-active {
+  background: var(--mvp-accent);
+  color: var(--mvp-on-accent);
+  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.22);
+}
+
+.lq-mvp-tab-idle {
+  color: var(--mvp-muted);
+}
+
+.lq-mvp-tab-idle:hover {
+  color: var(--mvp-ink);
+}
+
+.lq-mvp-btn-cushion {
+  position: relative;
+  transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.14s ease;
+  cursor: pointer;
+}
+
+.lq-mvp-btn-cushion:hover:not(:disabled) {
+  transform: translateY(-1.5px) scale(1.02);
+  filter: brightness(1.04);
+}
+
+.lq-mvp-btn-cushion:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98);
+}
+
+.lq-mvp-btn-mint {
+  background: var(--mvp-mint);
+  color: var(--mvp-on-mint);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--mvp-mint) 68%, #000), 0 10px 20px -6px rgba(0, 0, 0, 0.22);
+}
+
+.lq-mvp-btn-sky {
+  background: var(--mvp-accent);
+  color: var(--mvp-on-accent);
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--mvp-accent) 68%, #000), 0 10px 20px -6px rgba(0, 0, 0, 0.22);
+}
+
+.lq-mvp-btn-gold {
+  background: var(--mvp-gold);
+  color: var(--mvp-on-gold);
+  border: 1.5px solid rgba(255, 250, 232, 0.65);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--mvp-gold) 68%, #000), 0 10px 20px -6px rgba(0, 0, 0, 0.22);
+}
+
+.lq-mvp-btn-cloud {
+  background: var(--mvp-surface);
+  color: var(--mvp-ink);
+  border: 1.5px solid var(--mvp-border);
+  box-shadow: 0 3px 0 var(--mvp-lip), 0 8px 18px -6px rgba(0, 0, 0, 0.12);
+}
+
+@keyframes lqFloatPetal {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translateY(-6px) rotate(10deg);
+    opacity: 1;
+  }
+}
+
+.lq-mvp-sparkle {
+  animation: lqFloatPetal 3.6s ease-in-out infinite;
+}
+
+.deskorb-aaa-sheen {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 68%;
+  height: 28%;
+  border-radius: 9999px;
+  pointer-events: none;
+  z-index: 5;
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.52) 0%, rgba(255, 255, 255, 0) 74%);
+}
+
+html[data-skin="starlight-voyage"] .deskorb-aaa-sheen,
+html[data-deck-skin="starlight-voyage"] .deskorb-aaa-sheen {
+  background: radial-gradient(ellipse at center, rgba(141, 240, 255, 0.2) 0%, rgba(141, 240, 255, 0) 72%);
+}
+
+/* MVP AI Planner Chat — Viewport-bounded scroll + cohesive theme polish */
+.lq-mvp-root .lq-mvp-chat-host > .scoped-agent-workspace,
+.lq-mvp-root .lq-mvp-chat-host .vchat {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: 100%;
+  background: transparent;
+  color: var(--mvp-ink);
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-body {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-log {
+  flex: 1 1 0%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: auto;
+  scroll-behavior: smooth;
+  padding: 18px 20px 22px;
+  gap: 6px;
+  background:
+    radial-gradient(circle at 85% 12%, color-mix(in srgb, var(--mvp-accent) 10%, transparent) 0%, transparent 45%),
+    linear-gradient(180deg, color-mix(in srgb, var(--mvp-surface-soft) 72%, var(--mvp-surface)) 0%, var(--mvp-surface) 100%);
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-log::-webkit-scrollbar {
+  width: 8px;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-log::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-log::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--mvp-muted) 32%, transparent);
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-header {
+  padding: 10px 14px;
+  background: var(--mvp-glass-bg);
+  color: var(--mvp-ink);
+  border-bottom: 1.5px solid var(--mvp-border);
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-status {
+  color: var(--mvp-muted);
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-avatar {
+  background: linear-gradient(135deg, var(--mvp-accent), var(--mvp-mint));
+  color: var(--mvp-on-accent);
+  box-shadow: 0 4px 12px -3px color-mix(in srgb, var(--mvp-accent) 55%, transparent);
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-bubble {
+  padding: 11px 16px;
+  border-radius: 20px;
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-bubble-user {
+  background: linear-gradient(135deg, var(--mvp-accent), color-mix(in srgb, var(--mvp-accent) 76%, var(--mvp-mint)));
+  color: var(--mvp-on-accent);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--mvp-accent) 60%, transparent);
+  font-weight: 600;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-bubble-agent {
+  background: color-mix(in srgb, var(--mvp-surface) 94%, var(--mvp-surface-soft));
+  color: var(--mvp-ink);
+  border: 1.5px solid var(--mvp-border);
+  box-shadow: 0 8px 22px -12px rgba(0, 0, 0, 0.22);
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-time {
+  color: var(--mvp-muted);
+  opacity: 0.8;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-day {
+  background: var(--mvp-surface-soft);
+  color: var(--mvp-muted);
+  border: 1px solid var(--mvp-border);
+  box-shadow: none;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-tip {
+  background: color-mix(in srgb, var(--mvp-accent) 12%, var(--mvp-surface-soft));
+  border: 1px solid var(--mvp-border);
+  color: var(--mvp-ink);
+  border-radius: 16px;
+  font-size: 13px;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-proposal.m25-proposal {
+  background: var(--mvp-glass-bg) !important;
+  color: var(--mvp-ink) !important;
+  border: 1.5px solid var(--mvp-border) !important;
+  border-radius: 20px !important;
+  padding: 14px 16px !important;
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.28) !important;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .m25-proposal .vchat-cap {
+  border-radius: 9999px !important;
+  min-height: 38px !important;
+  padding: 7px 14px !important;
+  font-weight: 800 !important;
+  background: var(--mvp-surface-soft) !important;
+  color: var(--mvp-ink) !important;
+  border: 1.5px solid var(--mvp-border) !important;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .m25-proposal .vchat-cap-primary {
+  background: var(--mvp-accent) !important;
+  color: var(--mvp-on-accent) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--mvp-accent) 68%, rgba(0, 0, 0, 1)) !important;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-pill {
+  border: 1.5px solid color-mix(in srgb, var(--mvp-accent) 65%, var(--mvp-border));
+  background: color-mix(in srgb, var(--mvp-accent) 10%, var(--mvp-surface));
+  color: var(--mvp-ink);
+  border-radius: 9999px;
+  font-size: 13.5px;
+  min-height: 38px;
+  padding: 7px 14px;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-dock {
+  padding: 10px 14px 12px;
+  background: var(--mvp-glass-bg);
+  border-top: 1.5px solid var(--mvp-border);
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-chips {
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-chip {
+  border-radius: 9999px;
+  border: 1.5px solid var(--mvp-border);
+  background: var(--mvp-surface-soft);
+  color: var(--mvp-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+  min-height: 34px;
+  padding: 5px 12px;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--mvp-accent);
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-chip-reply {
+  background: color-mix(in srgb, var(--mvp-accent) 16%, var(--mvp-surface));
+  border-color: color-mix(in srgb, var(--mvp-accent) 60%, var(--mvp-border));
+}
+
+.lq-mvp-root .lq-mvp-chat-host textarea.cd-agent-input.cd-agent-input {
+  border: 1.5px solid var(--mvp-border) !important;
+  border-radius: 22px !important;
+  background-color: var(--mvp-surface-soft) !important;
+  color: var(--mvp-ink) !important;
+  font-size: 14.5px;
+  padding: 10px 16px;
+}
+
+.lq-mvp-root .lq-mvp-chat-host textarea.cd-agent-input.cd-agent-input:focus {
+  border-color: var(--mvp-accent) !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mvp-accent) 22%, transparent) !important;
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-send {
+  background: linear-gradient(135deg, var(--mvp-accent), var(--mvp-mint));
+  color: var(--mvp-on-accent);
+  box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--mvp-accent) 55%, transparent);
+}
+
+.lq-mvp-root .lq-mvp-chat-host .vchat-jump {
+  background: var(--mvp-accent);
+  color: var(--mvp-on-accent);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 8px 20px -4px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lq-mvp-root .lq-mvp-chat-host .vchat-log {
+    scroll-behavior: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lq-mvp-sparkle {
+    animation: none !important;
+  }
+  .lq-mvp-btn-cushion {
+    transition: none !important;
+  }
+}

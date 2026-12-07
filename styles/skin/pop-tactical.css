@@ -1,0 +1,22 @@
+/* ==========================================================================
+   LifeQuest Signature Skin — Kawaii Pop-Tactical (`pop-tactical`)
+   Crisp porcelain surfaces, bold 2px deep-navy ink outlines, hard offset shadows,
+   electric-cyan / sakura-pink / sunlit-yellow pop accents.
+   Reading surfaces (Notes, Calendar, Quest Details) stay calm & >= 4.5:1 contrast.
+   ========================================================================== */
+
+/* Subtle manga halftone dot canvas backdrop (calm, low-contrast) */
+
+/* Panels: crisp 2px navy outline + hard offset shadow, zero polygon clip-path */
+
+/* Disable dashed clay stitching in Pop-Tactical — clean magazine framing instead */
+
+/* Item wells: crisp outlined slots */
+
+/* Bold Pop-Tactical Buttons (Hard shadow compresses on press!) */
+
+/* Signature Deep-Navy Ribbon Headers with Diagonal Cyan/Pink Stripes */
+
+/* Calm reading surfaces: Notes, Journal, Calendar stay clean without halftone noise */
+
+.deskorb-pop-marker { display: none; }

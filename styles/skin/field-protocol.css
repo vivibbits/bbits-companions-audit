@@ -1,0 +1,330 @@
+/* ---------------------------------------------------------------------------
+   FIELD PROTOCOL — an outpost terminal on a frontier plateau.
+
+   Art direction: charcoal plates with clipped corners, warm off-white text,
+   signal yellow for "active / go", hazard stripes for edges, small monospace
+   field labels with a yellow square marker, thin grid lines in the scene.
+   Contract tokens are in styles/deck-skins.css; everything here is scoped to
+   [data-skin="field-protocol"] and lives in the earliest cascade layer.
+   --------------------------------------------------------------------------- */
+html[data-skin="field-protocol"],
+[data-skin="field-protocol"] {
+  --fp-ink: #eceae4;
+  --fp-ink-dim: #b4b6b8;
+  --fp-plate: #1d2127;
+  --fp-plate-2: #262b33;
+  --fp-steel: #3a4049;
+  --fp-yellow: #ffd60a;
+  --fp-yellow-deep: #c9a600;
+  --fp-dark: #15171b;
+  --fp-cut: 10px;
+  --fp-hazard: repeating-linear-gradient(-45deg, var(--fp-yellow) 0 6px, var(--fp-dark) 6px 12px);
+  /* Full-mode (atelier) palette for this skin. */
+  --sk-bg: #14171c;
+  --at-bg: var(--sk-bg);
+  --sk-paper: #1d2127;
+  --at-paper: var(--sk-paper);
+  --sk-paper-deep: #15181c;
+  --at-paper-deep: var(--sk-paper-deep);
+  --sk-paper-lit: #262b33;
+  --at-paper-lit: var(--sk-paper-lit);
+  --sk-ink: #eceae4;
+  --at-ink: var(--sk-ink);
+  --sk-ink-soft: #b4b6b8;
+  --at-ink-soft: var(--sk-ink-soft);
+  --sk-ink-faint: #8f9296;
+  --at-ink-faint: var(--sk-ink-faint);
+  --sk-line-soft: #323840;
+  --at-line-soft: var(--sk-line-soft);
+  --sk-line-strong: #7c8088;
+  --at-line-strong: var(--sk-line-strong);
+  --sk-umber: #ffd60a;
+  --at-umber: var(--sk-umber);
+  --sk-umber-deep: #ffe14d;
+  --at-umber-deep: var(--sk-umber-deep);
+  --sk-on-umber: #15171b;
+  --at-on-umber: var(--sk-on-umber);
+  --sk-moss: #7ee0b0;
+  --at-moss: var(--sk-moss);
+  --sk-on-moss: #15171b;
+  --at-on-moss: var(--sk-on-moss);
+  --sk-indigo: #8fb3ff;
+  --at-indigo: var(--sk-indigo);
+  --sk-on-indigo: #15171b;
+  --at-on-indigo: var(--sk-on-indigo);
+  --sk-gold: #ffd60a;
+  --at-gold: var(--sk-gold);
+  --sk-on-gold: #15171b;
+  --at-on-gold: var(--sk-on-gold);
+  --sk-rose: #ff5d5d;
+  --at-rose: var(--sk-rose);
+  --sk-on-rose: #15171b;
+  --at-on-rose: var(--sk-on-rose);
+  --sk-violet: #b8a7ff;
+  --at-violet: var(--sk-violet);
+  --sk-on-violet: #15171b;
+  --at-on-violet: var(--sk-on-violet);
+  --sk-wash-indigo: #1d2533;
+  --at-wash-indigo: var(--sk-wash-indigo);
+  --sk-wash-moss: #173029;
+  --at-wash-moss: var(--sk-wash-moss);
+  --sk-wash-gold: #332c10;
+  --at-wash-gold: var(--sk-wash-gold);
+  --sk-wash-rose: #3a1d1f;
+  --at-wash-rose: var(--sk-wash-rose);
+  --sk-wash-violet: #262439;
+  --at-wash-violet: var(--sk-wash-violet);
+  --sk-on-ink: #15171b;
+  --at-on-ink: var(--sk-on-ink);
+  --sk-on-night: #eceae4;
+  --at-on-night: var(--sk-on-night);
+  --sk-night: #101215;
+  --at-night: var(--sk-night);
+  --sk-night-soft: #1b1e23;
+  --at-night-soft: var(--sk-night-soft);
+  --sk-cyan: #7ee0d8;
+  --at-cyan: var(--sk-cyan);
+  --sk-lemon: #ffd60a;
+  --at-lemon: var(--sk-lemon);
+  --sk-chrome: #101215;
+  --at-chrome: var(--sk-chrome);
+  --sk-chrome-soft: #1d2127;
+  --at-chrome-soft: var(--sk-chrome-soft);
+  --sk-chrome-ink: #eceae4;
+  --at-chrome-ink: var(--sk-chrome-ink);
+  --sk-chrome-muted: #b4b6b8;
+  --at-chrome-muted: var(--sk-chrome-muted);
+  --sk-chrome-line: #323840;
+  --at-chrome-line: var(--sk-chrome-line);
+  --sk-chrome-accent: #ffd60a;
+  --at-chrome-accent: var(--sk-chrome-accent);
+  --sk-chrome-track: #3a4049;
+  --at-chrome-track: var(--sk-chrome-track);
+  --sk-radius: 2px;
+  --at-radius: var(--sk-radius);
+  --sk-radius-sm: 0px;
+  --at-radius-sm: var(--sk-radius-sm);
+  --sk-keyline: 1px;
+  --at-keyline: var(--sk-keyline);
+  --sk-frame: none;
+  --at-frame: var(--sk-frame);
+  --sk-frame-inset: 0px;
+  --at-frame-inset: var(--sk-frame-inset);
+  --sk-shadow-card: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 6px 16px -8px rgba(0, 0, 0, 0.8);
+  --at-shadow-card: var(--sk-shadow-card);
+  --sk-shadow-raised: 0 16px 36px -16px rgba(0, 0, 0, 0.9);
+  --at-shadow-raised: var(--sk-shadow-raised);
+  --sk-shadow-overlay: 0 24px 60px -20px rgba(0, 0, 0, 0.9);
+  --at-shadow-overlay: var(--sk-shadow-overlay);
+  --sk-scrim: rgba(8, 9, 11, 0.74);
+  --at-scrim: var(--sk-scrim);
+  --sk-grain: none;
+  --at-grain: var(--sk-grain);
+  --sk-font-label: "JetBrains Mono", ui-monospace, monospace;
+  --at-font-label: var(--sk-font-label);
+  --sk-display-transform: none;
+  --at-display-transform: var(--sk-display-transform);
+  --sk-display-tracking: 0.02em;
+  --at-display-tracking: var(--sk-display-tracking);
+  --sk-display-weight: 700;
+  --at-display-weight: var(--sk-display-weight);
+  --sk-label-tracking: 0.12em;
+  --at-label-tracking: var(--sk-label-tracking);
+  --sk-label-weight: 700;
+  --at-label-weight: var(--sk-label-weight);
+
+  --sk-glass-bg: color-mix(in srgb, var(--fp-plate) 90%, transparent);
+  --sk-glass-rim: color-mix(in srgb, var(--fp-ink) 18%, transparent);
+  --sk-glass-ink: var(--fp-ink);
+  --sk-glass-ink-shadow: none;
+  --sk-glass-radius: 2px;
+  --sk-glass-blur: 8px;
+  --sk-glass-shadow: var(--sk-shadow-2);
+  --sk-button-cap-primary: linear-gradient(180deg, var(--fp-yellow), var(--fp-yellow));
+  --sk-button-cap-ink: var(--fp-dark);
+  --sk-button-cap-lip: var(--fp-yellow-deep);
+  --sk-button-cap-rim: transparent;
+  --sk-button-cap-secondary: linear-gradient(180deg, var(--fp-plate-2), var(--fp-plate-2));
+  --sk-button-cap-secondary-ink: var(--fp-ink);
+  --sk-button-cap-secondary-lip: var(--fp-steel);
+  --sk-button-cap-ghost: transparent;
+  --sk-button-cap-label-shadow: none;
+  --sk-cap-inner: none;
+  --sk-button-cap-shadow: 0 2px 0 var(--sk-button-cap-lip);
+  --sk-button-cap-pressed-shadow: 0 0 0 var(--sk-button-cap-lip);
+  --sk-panel-glow: 0 0 0 1px var(--fp-yellow);
+  --sk-panel-highlight-rim: var(--fp-yellow);
+  --sk-panel-reward-rim: var(--fp-yellow);
+  --sk-hud-bg: color-mix(in srgb, var(--fp-plate) 88%, transparent);
+  --sk-hud-ink: var(--fp-ink);
+  --sk-hud-chip-bg: var(--fp-plate-2);
+  --sk-tab-capsule-bg: var(--fp-plate);
+  --sk-chat-user-bg: var(--fp-plate-2);
+  --sk-chat-user-ink: var(--fp-ink);
+  --sk-chat-greeting-edge: inset 3px 0 0 var(--fp-yellow);
+  --sk-stepper-node: var(--fp-plate-2);
+  --sk-stepper-node-ink: var(--fp-ink);
+  --sk-stepper-label-bg: var(--fp-plate);
+  --sk-stepper-active-ink: var(--fp-dark);
+  --sk-full-cap-primary: var(--sk-button-cap-primary);
+  --sk-full-cap-secondary: var(--sk-button-cap-secondary);
+  --sk-full-cap-ink: var(--fp-dark);
+  --sk-full-cap-secondary-ink: var(--fp-ink);
+  --sk-full-ink: var(--fp-ink);
+  --sk-full-ink-soft: var(--fp-ink-dim);
+  --sk-full-selection-ink: var(--fp-dark);
+  --sk-full-panel-radius: 2px;
+  --sk-full-list-radius: 0px;
+  --sk-full-panel-bg: color-mix(in srgb, var(--fp-plate) 92%, transparent);
+  --sk-full-accent-ink: var(--fp-yellow);
+  --sk-full-accent-surface: var(--fp-plate);
+  --sk-garden-radius: 2px;
+  --sk-garden-badge-ink: var(--fp-dark);
+  --sk-scrim: rgba(8, 9, 11, 0.74);
+  --sk-text-shadow: none;
+  --sk-progress-accent: var(--fp-yellow);
+  --sk-font-label: "JetBrains Mono", ui-monospace, monospace;
+  --sk-label-tracking: 0.12em;
+  --sk-scene-fallback: linear-gradient(180deg, #20252c, #121418);
+}
+
+@layer skin-top {
+html[data-skin="field-protocol"] {
+  --fp-scene:
+    linear-gradient(color-mix(in srgb, var(--fp-ink) 5%, transparent) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(90deg, color-mix(in srgb, var(--fp-ink) 5%, transparent) 1px, transparent 1px) 0 0 / 48px 48px,
+    linear-gradient(180deg, color-mix(in srgb, #0d0f12 35%, transparent), color-mix(in srgb, #0d0f12 70%, transparent)),
+    url("/assets/skins/field/field-wide.webp") center / cover no-repeat,
+    linear-gradient(180deg, #20252c, #121418);
+  --fp-plate-bg: linear-gradient(180deg, color-mix(in srgb, var(--fp-plate-2) 94%, transparent), color-mix(in srgb, var(--fp-plate) 96%, transparent));
+  --fp-clip: polygon(0 0, calc(100% - var(--fp-cut)) 0, 100% var(--fp-cut), 100% 100%, var(--fp-cut) 100%, 0 calc(100% - var(--fp-cut)));
+  background: #121418 !important;
+}
+@media (orientation: portrait) {
+  html[data-skin="field-protocol"] {
+    --fp-scene:
+      linear-gradient(color-mix(in srgb, var(--fp-ink) 5%, transparent) 1px, transparent 1px) 0 0 / 40px 40px,
+      linear-gradient(90deg, color-mix(in srgb, var(--fp-ink) 5%, transparent) 1px, transparent 1px) 0 0 / 40px 40px,
+      linear-gradient(180deg, color-mix(in srgb, #0d0f12 35%, transparent), color-mix(in srgb, #0d0f12 70%, transparent)),
+      url("/assets/skins/field/field-tall.webp") center / cover no-repeat,
+      linear-gradient(180deg, #20252c, #121418);
+  }
+}
+html[data-skin="field-protocol"] body { background: #121418 !important; }
+
+/* Scene. */
+html[data-skin="field-protocol"] body :is(.game-scene, .full-game-scene, .game-home .gh-scene) { background: var(--fp-scene) !important; filter: none !important; opacity: 1 !important; }
+html[data-skin="field-protocol"] body :is(.game-clouds, .game-leaves, .game-bubbles, .cm-leaf, .cm-cloud) { display: none !important; }
+html[data-skin="field-protocol"] body .game-home .gh-scene-painted { display: none !important; }
+
+/* Top bar: terminal strip with a hazard edge. */
+html[data-skin="field-protocol"] body :is(.simple-topbar, .full-desktop-header) {
+  background: color-mix(in srgb, var(--fp-dark) 94%, transparent) !important; box-shadow: none !important;
+  border: 0 !important; border-radius: 0 !important; border-bottom: 2px solid transparent !important;
+  border-image: var(--fp-hazard) 2 !important; backdrop-filter: blur(6px) !important;
+}
+
+/* Tabs: monospace, active one yellow with a bar. */
+html[data-skin="field-protocol"] body .simple-phone-flow-nav { background: transparent !important; box-shadow: none !important; border: 0 !important; }
+html[data-skin="field-protocol"] body .simple-phone-flow-nav button {
+  background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important;
+  color: var(--fp-ink-dim) !important; font-family: var(--sk-font-label) !important; font-weight: 600 !important; letter-spacing: 0.08em !important; text-transform: uppercase !important; font-size: 13px !important;
+}
+html[data-skin="field-protocol"] body .simple-phone-flow-nav button:is([aria-current="step"], .is-current) { color: var(--fp-yellow) !important; }
+html[data-skin="field-protocol"] body .simple-phone-flow-nav .simple-flow-thumb { background: linear-gradient(var(--fp-yellow), var(--fp-yellow)) bottom center / 60% 2px no-repeat !important; box-shadow: none !important; border: 0 !important; }
+html[data-skin="field-protocol"] body .simple-phone-flow-nav :is(.game-path-ornament) { display: none !important; }
+html[data-skin="field-protocol"] body .simple-phone-flow-nav .simple-phone-flow-dot { background: transparent !important; border: 1px solid var(--fp-steel) !important; border-radius: 0 !important; color: inherit !important; box-shadow: none !important; }
+
+/* Plates: clipped corners, hairline, yellow tab on the top-left edge. */
+html[data-skin="field-protocol"] body :is(.game-panel, .care-checkins, .up-next-hero, .mobile-continue-card, .desktop-today-rail, .game-home .gh-card, .game-home .gh-bubble) {
+  background: var(--fp-plate-bg) !important;
+  border: 1px solid color-mix(in srgb, var(--fp-ink) 14%, transparent) !important; border-radius: 0 !important;
+  clip-path: var(--fp-clip) !important;
+  box-shadow: inset 0 2px 0 0 var(--fp-yellow), inset 0 1px 0 0 color-mix(in srgb, var(--fp-ink) 8%, transparent) !important;
+  backdrop-filter: blur(8px) !important;
+}
+html[data-skin="field-protocol"] body :is(.game-panel, .care-checkins, .up-next-hero, .mobile-continue-card)::before,
+html[data-skin="field-protocol"] body :is(.game-panel, .care-checkins, .up-next-hero, .mobile-continue-card)::after { background-image: none !important; }
+
+/* Field labels. */
+html[data-skin="field-protocol"] body :is(.desktop-today-rail h2, .desktop-today-rail h3, .desktop-garden-summary h2, .desktop-garden-summary h3, .care-card-head :is(h2, h3)) {
+  font-family: var(--sk-font-label) !important; font-weight: 600 !important; font-size: 11px !important; line-height: 16px !important;
+  letter-spacing: 0.14em !important; text-transform: uppercase !important; color: var(--fp-ink-dim) !important;
+  display: flex !important; align-items: center; gap: 8px;
+}
+html[data-skin="field-protocol"] body :is(.desktop-today-rail h2, .desktop-today-rail h3, .desktop-garden-summary h2, .desktop-garden-summary h3)::before {
+  content: "" !important; flex: none; width: 6px; height: 6px; background: var(--fp-yellow) !important;
+}
+html[data-skin="field-protocol"] body :is(.desktop-today-rail h2, .desktop-garden-summary h2)::after { content: "" !important; flex: 1; height: 1px; background: color-mix(in srgb, var(--fp-ink) 16%, transparent) !important; }
+
+/* Actions: yellow command button, outlined secondary. */
+html[data-skin="field-protocol"] body :is(.game-cap-primary, button.game-cap.game-cap-primary) {
+  background: var(--fp-yellow) !important; color: var(--fp-dark) !important; border: 0 !important; border-radius: 0 !important;
+  clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)) !important;
+  font-family: var(--sk-font-display) !important; font-weight: 700 !important; letter-spacing: 0.06em !important; text-transform: uppercase !important;
+  box-shadow: none !important; --sk-ink: var(--fp-dark);
+}
+html[data-skin="field-protocol"] body :is(.game-cap-primary, button.game-cap.game-cap-primary) :is(span, svg) { color: var(--fp-dark) !important; }
+html[data-skin="field-protocol"] body :is(button[class*="QuestBrowser_launcher"], .garden-why, .cs-trigger) {
+  background: var(--fp-dark) !important; border: 1px solid var(--fp-steel) !important; border-radius: 0 !important; box-shadow: none !important;
+}
+html[data-skin="field-protocol"] body .garden-why::before { display: none !important; }
+html[data-skin="field-protocol"] body .desktop-current-quest {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--fp-yellow) 14%, transparent), transparent 70%) !important;
+  border: 0 !important; border-left: 3px solid var(--fp-yellow) !important; border-radius: 0 !important; box-shadow: none !important;
+}
+
+/* Rows, progress, composer. */
+html[data-skin="field-protocol"] body :is(.desktop-task-list > li, .care-checkin-wrap) { border-color: color-mix(in srgb, var(--fp-ink) 10%, transparent) !important; }
+html[data-skin="field-protocol"] body progress { appearance: none !important; -webkit-appearance: none !important; height: 4px !important; border: 0 !important; border-radius: 0 !important; background: var(--fp-steel) !important; accent-color: var(--fp-yellow) !important; }
+html[data-skin="field-protocol"] body progress::-webkit-progress-bar { background: var(--fp-steel) !important; }
+html[data-skin="field-protocol"] body progress::-webkit-progress-value { background: var(--fp-yellow) !important; }
+html[data-skin="field-protocol"] body :is(.mobile-composer-input, .game-home .gh-composer) {
+  background: var(--fp-dark) !important; border: 1px solid var(--fp-steel) !important; border-radius: 0 !important; box-shadow: none !important;
+}
+html[data-skin="field-protocol"] body :is(.mobile-composer-input, .game-home .gh-composer):focus-within { border-color: var(--fp-yellow) !important; box-shadow: 0 0 0 1px var(--fp-yellow) !important; }
+html[data-skin="field-protocol"] body .game-home .gh-composer input { background: transparent !important; border: 0 !important; box-shadow: none !important; }
+html[data-skin="field-protocol"] body .game-home .gh-composer button { background: transparent !important; box-shadow: none !important; border: 0 !important; color: var(--fp-ink-dim) !important; }
+html[data-skin="field-protocol"] body :is(.mobile-composer-input button.mobile-send, .game-home .gh-composer button[aria-label="Ask Vivi"]):not(:disabled) { background: var(--fp-yellow) !important; color: var(--fp-dark) !important; border-radius: 0 !important; }
+html[data-skin="field-protocol"] body .game-home .gh-ribbon {
+  background: transparent !important; border: 0 !important; box-shadow: none !important; color: var(--fp-ink) !important;
+  font-family: var(--sk-font-label) !important; font-weight: 600 !important; letter-spacing: 0.24em !important; text-transform: uppercase !important; font-size: 14px !important;
+  padding: 4px 14px !important; border-left: 3px solid var(--fp-yellow) !important;
+}
+
+/* Garden: a monitored containment bay. Item art (opaque cream) becomes inventory slots. */
+html[data-skin="field-protocol"] body .garden-diorama {
+  background: linear-gradient(color-mix(in srgb, var(--fp-ink) 6%, transparent) 1px, transparent 1px) 0 0 / 16px 16px, linear-gradient(90deg, color-mix(in srgb, var(--fp-ink) 6%, transparent) 1px, transparent 1px) 0 0 / 16px 16px, linear-gradient(180deg, #252a31, #15181c) !important;
+  border: 1px solid var(--fp-steel) !important; border-radius: 0 !important; clip-path: var(--fp-clip) !important;
+}
+html[data-skin="field-protocol"] body .garden-diorama :is(.garden-slot-featured, .garden-slot-newest) img {
+  object-fit: cover !important; border-radius: 0 !important; border: 1px solid var(--fp-yellow) !important; box-shadow: 0 0 0 2px var(--fp-dark) !important;
+}
+html[data-skin="field-protocol"] body .game-stage-bed { background: var(--fp-hazard) !important; border: 0 !important; border-radius: 0 !important; opacity: 0.85 !important; height: 10px !important; }
+html[data-skin="field-protocol"] body .game-stage-pot { background: linear-gradient(180deg, var(--fp-steel), var(--fp-plate)) !important; border: 1px solid var(--fp-yellow) !important; border-radius: 0 !important; box-shadow: none !important; }
+html[data-skin="field-protocol"] body :is(.game-plant-fallback, .game-watering-can) svg { color: var(--fp-yellow) !important; }
+
+/* Full mode sidebar and selection. */
+html[data-skin="field-protocol"] .full-game > aside { --sk-surface-raised: transparent; --sk-button-cap-secondary: transparent; --sk-full-cap-secondary: transparent; }
+html[data-skin="field-protocol"] body .full-game > aside {
+  background: color-mix(in srgb, var(--fp-dark) 92%, transparent) !important; border: 0 !important; border-right: 1px solid var(--fp-steel) !important; border-radius: 0 !important; box-shadow: none !important;
+}
+html[data-skin="field-protocol"] body .full-game > aside :is(nav button, button) { background-color: transparent !important; box-shadow: none !important; border-radius: 0 !important; font-family: var(--sk-font-label) !important; letter-spacing: 0.04em !important; }
+html[data-skin="field-protocol"] body .full-game > aside nav button[aria-current="page"] { background: color-mix(in srgb, var(--fp-yellow) 12%, transparent) !important; box-shadow: inset 3px 0 0 var(--fp-yellow) !important; color: var(--fp-yellow) !important; }
+html[data-skin="field-protocol"] body .at-section-tabs-container [role="tablist"] > button[aria-selected="true"],
+html[data-skin="field-protocol"] body .at-section-tabs-container [role="tablist"] > button[aria-selected="true"] :is(span, svg) { color: var(--fp-dark) !important; --sk-ink: var(--fp-dark); }
+html[data-skin="field-protocol"] body input[type="checkbox"] { appearance: auto !important; -webkit-appearance: checkbox !important; accent-color: var(--fp-yellow) !important; }
+html[data-skin="field-protocol"] :focus-visible { outline: 2px solid var(--fp-yellow) !important; outline-offset: 2px; }
+
+/* Timer face: a dark instrument dial. */
+html[data-skin="field-protocol"] body .cm-face { background: radial-gradient(circle, #1f242b 0 62%, #15181c 100%) !important; box-shadow: inset 0 0 0 1px var(--fp-steel), 0 0 0 4px var(--fp-dark) !important; }
+html[data-skin="field-protocol"] body .cm-text strong { font-family: var(--sk-font-display) !important; font-weight: 700 !important; letter-spacing: 0 !important; }
+html[data-skin="field-protocol"] body .cm-progress { stroke: var(--fp-yellow) !important; stroke-linecap: butt !important; }
+html[data-skin="field-protocol"] body .full-game > aside :is(nav button, button) { font-family: var(--sk-font-body) !important; letter-spacing: 0.01em !important; }
+html[data-skin="field-protocol"] body :is(.up-next-quiet, .gh-link) { color: var(--fp-yellow) !important; }
+html[data-skin="field-protocol"] body .simple-topbar :is(.today-icon-button, .wallet-chips > *, .today-home, .nav-sync-wrap button, .sk-mode-switch, .sk-mode-switch button) { border-radius: 0 !important; }
+.deskorb-stage[data-skin="field-protocol"] .deskorb-dial {
+  background: linear-gradient(rgba(236, 234, 228, 0.05) 1px, transparent 1px) 0 0 / 12px 12px, linear-gradient(90deg, rgba(236, 234, 228, 0.05) 1px, transparent 1px) 0 0 / 12px 12px, radial-gradient(circle, #262b33 0 60%, #15181c 100%) !important;
+  box-shadow: 0 0 0 2px #15171b, 0 0 0 3px #3a4049 !important;
+}
+}

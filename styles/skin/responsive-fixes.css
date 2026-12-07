@@ -1,0 +1,74 @@
+/* ---------------------------------------------------------------------------
+   Cross-skin responsive fixes. Loaded after the skins, inside the earliest
+   layer so component rules cannot squeeze these controls again.
+   --------------------------------------------------------------------------- */
+@layer skin-top {
+/* Garden grow choices: skins size every button; these are cards, so they size to their content. */
+html body :is(.grow-quick-choice,.grow-tile){display:grid!important;justify-items:center!important;align-content:start!important;gap:2px!important;height:auto!important;min-height:0!important;max-height:none!important;padding:10px 8px 12px!important;white-space:normal!important;line-height:1.2!important;clip-path:none!important;overflow:visible!important}
+html body :is(.grow-quick-choice,.grow-tile) img{position:static!important;width:64px!important;height:64px!important;object-fit:contain!important}
+html body :is(.grow-quick-choice,.grow-tile) :is(strong,small){position:static!important;display:block!important;text-align:center!important}
+html body .grow-card-link{height:auto!important;min-height:0!important;background:transparent!important;border:0!important;box-shadow:none!important;clip-path:none!important}
+/* Painted timers: the arc and track take the colours picked from the ring art (lib/skins/timerColors.ts). */
+html body .cm-timer.is-painted .cm-progress{stroke:url(#cm-arc-gradient)!important;stroke-linecap:round!important}
+html body .cm-timer.is-painted .cm-track{stroke:var(--cm-track)!important}
+/* Painted-timer themes: their orbiting props show and move (Simple's quiet rules were written for Cloudmint). */
+html body .simple-shell:not([data-skin="cloudmint-breeze"]) .cm-orbit{display:block!important}
+@media (prefers-reduced-motion:no-preference){
+html body .simple-shell:not([data-skin="cloudmint-breeze"]) .cm-orbit{animation:cm-orbit var(--orbit-duration) ease-in-out var(--orbit-delay) infinite!important}
+html body .simple-shell:not([data-skin="cloudmint-breeze"]) .cm-counter-orbit{animation:cm-counter-orbit var(--orbit-duration) ease-in-out var(--orbit-delay) infinite!important}
+html body .simple-shell:not([data-skin="cloudmint-breeze"]) .cm-bob{animation:cm-bob var(--dur) ease-in-out var(--delay) infinite!important}
+html body .simple-shell:not([data-skin="cloudmint-breeze"]) .cm-twinkle{animation:cm-twinkle var(--dur) ease-in-out var(--delay) infinite!important}
+}
+/* Full mode: the menu (hamburger) is the last control, top right, like every app's menu. */
+html body .full-game-menu-trigger{order:99!important;margin-left:4px!important}
+/* The DeskOrb overlay window must stay see-through in every skin, or the desktop disappears behind a solid sheet. */
+html.deskorb-window[data-skin],html.deskorb-window[data-skin] body,html.deskorb-window[data-skin] #__next,html.deskorb-window[data-skin] #root{background:transparent!important}
+/* Body copy over illustrated Full backgrounds uses the primary reading ink. */
+html body .full-game :is(.full-view-description,.td-brief){color:var(--sk-ink)!important}
+/* Objective overflow shares the row's icon geometry and has no separate tile. */
+html body .full-game .td-objective-actions>.task-ask-menu{display:inline-flex!important;align-items:center!important;justify-content:center!important;flex:0 0 44px!important;width:44px!important;height:44px!important;min-height:44px!important;max-height:44px!important;padding:0!important;border:0!important;border-radius:var(--sk-radius-pill)!important;background:transparent!important;box-shadow:none!important;color:var(--sk-ink)!important}
+html body .full-game .td-objective .td-objective-focus{background:var(--sk-phone-primary)!important;color:var(--sk-phone-on-primary)!important}
+html body .full-game .td-objective .td-objective-focus :is(span,svg){color:inherit!important}
+/* Narrow phones: the Simple header ran out of room. The wallet chip collapsed to a few px (an empty
+   box) and its number spilled over the mode switch. Keep the chip at its natural width, compact the
+   mode switch and move sync to the menu (it is also there). */
+@media (max-width: 400px) {
+  html body .simple-topbar .today-brand-row { gap: 6px !important; }
+  html body .simple-topbar .wallet-chips { flex: 0 0 auto !important; min-width: max-content !important; overflow: visible !important; }
+  html body .simple-topbar .wallet-chips > * { white-space: nowrap !important; }
+  html body .simple-topbar .sk-mode-switch { flex: 0 1 auto !important; min-width: 0 !important; }
+  html body .simple-topbar .sk-mode-switch button { padding-inline: 10px !important; min-width: 0 !important; }
+  html body .simple-topbar .nav-sync-wrap { display: none !important; }
+  html body .simple-topbar .nav-magic { flex: 0 0 40px !important; }
+  html body .simple-topbar .nav-magic .cs-trigger { width: 40px !important; min-height: 40px !important; }
+}
+@media (max-width: 340px) {
+  html body .simple-topbar .sk-mode-switch { display: none !important; }
+}
+/* Chat composers: one shape only. The text field never draws its own box, background or focus ring;
+   the rounded field around it shows focus (:focus-within) instead - like modern chat apps. */
+html body :is(.mobile-composer-input, .mobile-composer-entry, .game-home .gh-composer, .cd-agent-composer, form[class*="composer"]) :is(textarea, input[type="text"], input:not([type])) {
+  background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; outline: none !important;
+}
+html body :is(.mobile-composer-input, .mobile-composer-entry, .game-home .gh-composer, .cd-agent-composer, form[class*="composer"]) :is(textarea, input):focus-visible { outline: none !important; box-shadow: none !important; }
+/* Selected section tabs (Full mode, phone): the layered Full rule paints every button with --sk-ink, which
+   is wrong on the filled selection pill. Use the cap ink the pill was designed for. */
+html body .full-game .at-section-tabs-container [role="tablist"] > button[aria-selected="true"],
+html body .full-game .at-section-tabs-container [role="tablist"] > button[aria-selected="true"] :is(span, svg) {
+  color: var(--sk-button-cap-ink) !important; --sk-ink: var(--sk-button-cap-ink);
+}
+/* Small meta text in Daily care rows reads a touch darker than ink-soft so it clears AA on every card. */
+html body :is(.care-checkin-row small, .care-done > summary, .care-manage > summary, .habit-add, .care-card-head small) {
+  color: color-mix(in srgb, var(--sk-ink) 70%, var(--sk-ink-soft)) !important;
+}
+/* Habit row menu: a raised surface with ink text in every skin (Mochi painted it with its green). */
+html body .habit-menu { background: var(--sk-surface-raised) !important; border: 1px solid var(--sk-line) !important; }
+html body .habit-menu > button { background: transparent !important; color: var(--sk-ink) !important; box-shadow: none !important; }
+html body .habit-menu > button:hover { background: color-mix(in srgb, var(--sk-ink) 8%, transparent) !important; }
+/* Desktop: the top bar stays visible while the page scrolls. overflow-x:hidden on an ancestor makes it a
+   scroll container and silently disables sticky, so those ancestors clip instead. */
+@media (min-width: 1024px) {
+  html body:has(.simple-shell), html body .simple-shell, html body .command-deck-simple-production { overflow-x: clip !important; overflow-y: visible !important; }
+  html body .simple-shell .simple-topbar { position: sticky !important; top: 0 !important; z-index: 70 !important; }
+}
+}

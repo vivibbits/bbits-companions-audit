@@ -1,0 +1,2 @@
+/* Declared first so Starlight Voyage overrides beat the Full layers (important layered rules: earliest layer wins). */
+@layer skin-top;

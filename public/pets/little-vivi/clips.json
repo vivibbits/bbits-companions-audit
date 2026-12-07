@@ -1,0 +1,307 @@
+{
+ "fps": 24,
+ "clips": [
+  {
+   "name": "boop",
+   "frames": [
+    1,
+    15
+   ],
+   "frame_count": 15
+  },
+  {
+   "name": "crouch_wiggle",
+   "frames": [
+    1,
+    17
+   ],
+   "frame_count": 17
+  },
+  {
+   "name": "eat",
+   "frames": [
+    1,
+    25
+   ],
+   "frame_count": 25
+  },
+  {
+   "name": "flop",
+   "frames": [
+    1,
+    61
+   ],
+   "frame_count": 61
+  },
+  {
+   "name": "groom",
+   "frames": [
+    1,
+    61
+   ],
+   "frame_count": 61
+  },
+  {
+   "name": "happy_hop",
+   "frames": [
+    1,
+    21
+   ],
+   "frame_count": 21
+  },
+  {
+   "name": "held",
+   "frames": [
+    1,
+    41
+   ],
+   "frame_count": 41
+  },
+  {
+   "name": "hop_down",
+   "frames": [
+    1,
+    25
+   ],
+   "frame_count": 25
+  },
+  {
+   "name": "idle",
+   "frames": [
+    1,
+    73
+   ],
+   "frame_count": 73
+  },
+  {
+   "name": "jump_up",
+   "frames": [
+    1,
+    25
+   ],
+   "frame_count": 25
+  },
+  {
+   "name": "land",
+   "frames": [
+    1,
+    17
+   ],
+   "frame_count": 17
+  },
+  {
+   "name": "land_ledge",
+   "frames": [
+    1,
+    19
+   ],
+   "frame_count": 19
+  },
+  {
+   "name": "lie_down",
+   "frames": [
+    1,
+    61
+   ],
+   "frame_count": 61
+  },
+  {
+   "name": "look_around",
+   "frames": [
+    1,
+    49
+   ],
+   "frame_count": 49
+  },
+  {
+   "name": "peek_down",
+   "frames": [
+    1,
+    49
+   ],
+   "frame_count": 49
+  },
+  {
+   "name": "pet_back",
+   "frames": [
+    1,
+    33
+   ],
+   "frame_count": 33
+  },
+  {
+   "name": "pet_chin",
+   "frames": [
+    1,
+    49
+   ],
+   "frame_count": 49
+  },
+  {
+   "name": "pet_head",
+   "frames": [
+    1,
+    49
+   ],
+   "frame_count": 49
+  },
+  {
+   "name": "pounce",
+   "frames": [
+    1,
+    19
+   ],
+   "frame_count": 19
+  },
+  {
+   "name": "run",
+   "frames": [
+    1,
+    13
+   ],
+   "frame_count": 13,
+   "stride_m": 0.6,
+   "speed_mps": 1.2
+  },
+  {
+   "name": "run_stop",
+   "frames": [
+    1,
+    25
+   ],
+   "frame_count": 25
+  },
+  {
+   "name": "scratch_ear",
+   "frames": [
+    1,
+    41
+   ],
+   "frame_count": 41
+  },
+  {
+   "name": "sit_down",
+   "frames": [
+    1,
+    31
+   ],
+   "frame_count": 31
+  },
+  {
+   "name": "sleep",
+   "frames": [
+    1,
+    97
+   ],
+   "frame_count": 97
+  },
+  {
+   "name": "social_cheek_rub",
+   "frames": [
+    1,
+    72
+   ],
+   "frame_count": 72
+  },
+  {
+   "name": "social_groom_other",
+   "frames": [
+    1,
+    72
+   ],
+   "frame_count": 72
+  },
+  {
+   "name": "social_nose_touch",
+   "frames": [
+    1,
+    60
+   ],
+   "frame_count": 60
+  },
+  {
+   "name": "social_play_roll",
+   "frames": [
+    1,
+    96
+   ],
+   "frame_count": 96
+  },
+  {
+   "name": "social_receive",
+   "frames": [
+    1,
+    72
+   ],
+   "frame_count": 72
+  },
+  {
+   "name": "social_sniff",
+   "frames": [
+    1,
+    72
+   ],
+   "frame_count": 72
+  },
+  {
+   "name": "social_startle_jump",
+   "frames": [
+    1,
+    30
+   ],
+   "frame_count": 30
+  },
+  {
+   "name": "stand_up",
+   "frames": [
+    1,
+    25
+   ],
+   "frame_count": 25
+  },
+  {
+   "name": "stretch",
+   "frames": [
+    1,
+    37
+   ],
+   "frame_count": 37
+  },
+  {
+   "name": "swat",
+   "frames": [
+    1,
+    15
+   ],
+   "frame_count": 15
+  },
+  {
+   "name": "trot",
+   "frames": [
+    1,
+    17
+   ],
+   "frame_count": 17,
+   "stride_m": 0.384,
+   "speed_mps": 0.576
+  },
+  {
+   "name": "wake_up",
+   "frames": [
+    1,
+    61
+   ],
+   "frame_count": 61
+  },
+  {
+   "name": "walk",
+   "frames": [
+    1,
+    25
+   ],
+   "frame_count": 25,
+   "stride_m": 0.224,
+   "speed_mps": 0.224
+  }
+ ]
+}

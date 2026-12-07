@@ -1,0 +1,119 @@
+{
+  "textures": {
+    "face_open": "face_open.webp",
+    "face_blink": "face_blink.webp",
+    "face_happy": "face_happy.webp",
+    "face_sleep": "face_sleep.webp",
+    "face_yawn": "face_yawn.webp",
+    "face_lick": "face_lick.webp"
+  },
+  "clips": {
+    "social_nose_touch": [{"t": 0, "face": "face_open"}, {"t": 1.0, "face": "face_sleep"}, {"t": 1.6666666666666667, "face": "face_open"}],
+    "social_sniff": [{"t": 0, "face": "face_open"}],
+    "social_cheek_rub": [{"t": 0, "face": "face_happy"}],
+    "social_receive": [{"t": 0, "face": "face_happy"}],
+    "social_groom_other": [{"t": 0, "face": "face_happy"}, {"t": 0.8333333333333334, "face": "face_lick"}, {"t": 1.0416666666666667, "face": "face_happy"}, {"t": 1.3333333333333333, "face": "face_lick"}, {"t": 1.5416666666666667, "face": "face_happy"}, {"t": 1.8333333333333333, "face": "face_lick"}, {"t": 2.0416666666666665, "face": "face_happy"}],
+    "social_startle_jump": [{"t": 0, "face": "face_blink"}, {"t": 0.875, "face": "face_open"}],
+    "social_play_roll": [{"t": 0, "face": "face_happy"}],
+
+    "boop": [
+      { "t": 0.0, "face": "face_happy" }
+    ],
+    "crouch_wiggle": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "eat": [
+      { "t": 0.0, "face": "face_happy" }
+    ],
+    "flop": [
+      { "t": 0.0, "face": "face_happy" }
+    ],
+    "groom": [
+      { "t": 0.0, "face": "face_happy" },
+      { "t": 0.42, "face": "face_lick" },
+      { "t": 0.62, "face": "face_happy" },
+      { "t": 0.75, "face": "face_lick" },
+      { "t": 0.96, "face": "face_happy" },
+      { "t": 1.08, "face": "face_lick" },
+      { "t": 1.25, "face": "face_happy" }
+    ],
+    "happy_hop": [
+      { "t": 0.0, "face": "face_happy" }
+    ],
+    "held": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "hop_down": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "idle": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "jump_up": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "land": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "land_ledge": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "lie_down": [
+      { "t": 0.0, "face": "face_open" },
+      { "t": 1.58, "face": "face_sleep" }
+    ],
+    "look_around": [
+      { "t": 0.0, "face": "face_open" },
+      { "t": 0.96, "face": "face_blink" },
+      { "t": 1.08, "face": "face_open" }
+    ],
+    "peek_down": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "pet_back": [
+      { "t": 0.0, "face": "face_happy" }
+    ],
+    "pet_chin": [
+      { "t": 0.0, "face": "face_happy" }
+    ],
+    "pet_head": [
+      { "t": 0.0, "face": "face_happy" }
+    ],
+    "pounce": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "scratch_ear": [
+      { "t": 0.0, "face": "face_happy" }
+    ],
+    "sit_down": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "sleep": [
+      { "t": 0.0, "face": "face_sleep" }
+    ],
+    "stand_up": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "stretch": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "swat": [
+      { "t": 0.0, "face": "face_open" }
+    ],
+    "wake_up": [
+      { "t": 0.0, "face": "face_sleep" },
+      { "t": 0.75, "face": "face_yawn" },
+      { "t": 1.54, "face": "face_blink" },
+      { "t": 1.71, "face": "face_open" }
+    ],
+    "walk": [
+      { "t": 0.0, "face": "face_open" }
+    ]
+  },
+  "blink": {
+    "face": "face_blink",
+    "durationSec": 0.12,
+    "minGapSec": 2.5,
+    "maxGapSec": 6
+  }
+}

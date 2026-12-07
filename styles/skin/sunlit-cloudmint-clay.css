@@ -1,0 +1,238 @@
+/* ==========================================================================
+   LifeQuest Phase 2 — Chunky Clay & Cloud Cozy Craft Upgrade (Tauri Desktop)
+   Drop into: styles/skin/sunlit-cloudmint-clay.css
+   Import right AFTER sunlit-cloudmint-unified.css.
+   ========================================================================== */
+
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) {
+  /* Warm matte ceramic-cloud clay surfaces matching Unity 3D Clay garden */
+  --lq-bg:               #DDF1FC;
+  --lq-surface-pearl:    #FAF7F0;
+  --lq-surface-card:     #FDFBF7;
+  --lq-surface-well:     #EEF3F6;
+  --lq-border:           #DDD6C8;
+  --lq-border-strong:    #C9C0AF;
+  --lq-stitch:           #CFC5B4;
+
+  --lq-clay-shadow-lg:   0 14px 32px rgba(45, 72, 96, 0.14), inset 0 2px 0 rgba(255, 255, 255, 0.9), inset 0 -4px 0 #E4DDD0;
+  --lq-clay-shadow-md:   0 6px 16px rgba(45, 72, 96, 0.09), inset 0 2px 0 rgba(255, 255, 255, 0.85), inset 0 -3px 0 #E6E0D4;
+  --lq-clay-well-shadow: inset 0 3px 6px rgba(45, 72, 96, 0.08), inset 0 -2px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* 1. Chunky Clay Modal & Hero Card Surface (with subtle stitched inner rim) */
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-panel {
+  position: relative;
+  background: var(--lq-surface-pearl);
+  border: 2px solid #FFFFFF;
+  border-radius: 26px;
+  box-shadow: var(--lq-clay-shadow-lg);
+  color: var(--lq-ink);
+}
+
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-panel.lq-stitched::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1.5px dashed var(--lq-stitch);
+  border-radius: 19px;
+  pointer-events: none;
+}
+
+/* 2. Recessed Clay Well (Item Cards, Quest Objective Slots, Seed Cards) */
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-well {
+  background: var(--lq-surface-well);
+  border: 1.5px solid #E2E8EE;
+  border-radius: 18px;
+  box-shadow: var(--lq-clay-well-shadow);
+}
+
+/* 3. Matte 3D Clay Cushion Buttons (no glossy plastic glare, soft clay lip) */
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-btn-gold:not(:disabled) {
+  background: linear-gradient(180deg, #FFD66B 0%, #F4B93B 100%);
+  color: #3D2606;
+  border: 2px solid #FFF2C9;
+  border-radius: 16px;
+  box-shadow: var(--lq-clay-button-shadow, 0 4px 0 #CC8816, 0 8px 16px rgba(184, 118, 12, 0.22), inset 0 2px 0 rgba(255, 255, 255, 0.55));
+}
+
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-btn-mint:not(:disabled) {
+  background: linear-gradient(180deg, #74E3BE 0%, #3FC29A 100%);
+  color: #103A2E;
+  border: 2px solid #D9FFF2;
+  border-radius: 16px;
+  box-shadow: var(--lq-clay-button-shadow, 0 4px 0 #269170, 0 8px 16px rgba(38, 145, 112, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.5));
+}
+
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-btn-sky:not(:disabled) {
+  background: linear-gradient(180deg, #8AD2FF 0%, #48AEF2 100%);
+  color: #0E3454;
+  border: 2px solid #E0F4FF;
+  border-radius: 16px;
+  box-shadow: var(--lq-clay-button-shadow, 0 4px 0 #2580C4, 0 8px 16px rgba(37, 128, 196, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.5));
+}
+
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-btn-cloud:not(:disabled) {
+  background: linear-gradient(180deg, #FFFFFF 0%, #F4F0E7 100%);
+  color: var(--lq-ink);
+  border: 2px solid #FFFFFF;
+  border-radius: 16px;
+  box-shadow: var(--lq-clay-button-shadow, 0 4px 0 #D5CEC0, 0 6px 12px rgba(45, 72, 96, 0.08));
+}
+
+/* 4. Layer 2: 3-Slice Folded Clay Ribbon Headers (uses actual 2x PNG via border-image) */
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-ribbon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  min-width: min(130px, 100%);
+  max-width: 100%;
+  text-align: center;
+  padding: 6px 30px 10px;
+  font-family: var(--lq-font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border-style: solid;
+  border-image-slice: 0 104 0 104 fill;
+  border-image-width: 0 38px 0 38px;
+  border-image-repeat: stretch;
+  user-select: none;
+}
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-ribbon-gold { color: #3D2606; border-image-source: url("/assets/ui/clay/Ribbon_Gold.png"); }
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-ribbon-mint { color: #123D31; border-image-source: url("/assets/ui/clay/Ribbon_Mint.png"); }
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-ribbon-sky  { color: #113654; border-image-source: url("/assets/ui/clay/Ribbon_Sky.png"); }
+
+/* 5. Layer 2: Non-Stretching Anchored Corner Charms */
+.lq-clay-charm { display: none; }
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-charm {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  object-fit: contain;
+  user-select: none;
+  z-index: 1;
+}
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-charm-tl { top: -12px; left: 10px; width: 46px; height: 31px; }
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-charm-tr { top: -22px; right: 24px; width: 42px; height: 42px; }
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-charm-br { bottom: -12px; right: -10px; width: 56px; height: 38px; }
+
+/* Keep the clay surfaces consistent with the existing responsive layouts. */
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) body .lq-focus-game .lq-focus-ready.lq-clay-panel {
+  background: var(--lq-surface-pearl) !important;
+  color: var(--lq-ink) !important;
+  border-radius: 26px !important;
+  border-color: var(--lq-surface-card);
+  box-shadow: var(--lq-clay-shadow-lg);
+  min-height: 0;
+  backdrop-filter: none;
+}
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) body .lq-focus-game .focus-task-ribbon.lq-clay-ribbon {
+  justify-content: center;
+  padding-inline: clamp(26px, 7vw, 46px);
+  background: transparent;
+  box-shadow: none;
+  border-color: transparent;
+  border-image-slice: 0 104 0 104 fill;
+  border-image-width: 0 38px 0 38px;
+  border-image-repeat: stretch;
+  color: #3D2606;
+  overflow-wrap: anywhere;
+}
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .lq-clay-ribbon .focus-leaf-badge { flex: none; }
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .td-hero.lq-clay-panel {
+  background: var(--lq-surface-pearl);
+  border-color: var(--lq-surface-card);
+}
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) .td-location.lq-clay-ribbon { justify-content: center; }
+:root:is( :not([data-skin]):not([data-deck-skin]):not(.dark)) :is(
+  .td-objective.lq-clay-well,
+  [data-ui="modal"] button.lq-clay-well[aria-pressed="false"]
+) {
+  background: var(--lq-surface-well) !important;
+  border-color: #E2E8EE !important;
+  border-radius: 18px !important;
+  box-shadow: var(--lq-clay-well-shadow) !important;
+}
+
+/* Shared tactile feedback for both featured themes. */
+.lq-btn { --lq-clay-button-lip: var(--lq-border-strong); }
+.lq-btn-gold { --lq-clay-button-lip: var(--lq-gold-deep); }
+.lq-btn-mint { --lq-clay-button-lip: var(--lq-mint-deep); }
+.lq-btn-sky { --lq-clay-button-lip: var(--lq-sky-deep); }
+.lq-btn.lq-cloud-button:active:not(:disabled) {
+  --lq-clay-button-shadow: 0 1px 0 var(--lq-clay-button-lip), inset 0 1px 0 var(--lq-border);
+  box-shadow: var(--lq-clay-button-shadow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lq-btn {
+    transition: transform 120ms ease-out, box-shadow 120ms ease-out, background-color 120ms ease-out;
+  }
+  .lq-btn.lq-cloud-button:active:not(:disabled) { transform: translateY(3px); }
+  .lq-clay-panel[role="dialog"], .lq-clay-panel[aria-modal="true"] {
+    animation: lq-clay-pop 190ms ease-out both;
+  }
+  .lq-clay-charm { animation: lq-charm-float 3.2s ease-in-out infinite; }
+  .lq-clay-charm-tr { animation-delay: -800ms; }
+  .lq-clay-charm-br { animation-delay: -1600ms; }
+
+  @keyframes lq-clay-pop {
+    from { opacity: 0; scale: .985; translate: 0 5px; }
+    to { opacity: 1; scale: 1; translate: 0 0; }
+  }
+  @keyframes lq-charm-float {
+    0%, 100% { translate: 0 0; }
+    25% { translate: 0 -2.5px; }
+    75% { translate: 0 2.5px; }
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lq-btn.lq-cloud-button:hover:not(:active, :disabled) { transform: translateY(-1px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lq-btn, .lq-clay-panel[role="dialog"], .lq-clay-panel[aria-modal="true"], .lq-clay-charm {
+    animation: none !important;
+    transition: none !important;
+  }
+  .lq-btn { transform: none !important; }
+  :is(.lq-module-window, .lq-sticky-module) *,
+  :is(.lq-module-window, .lq-sticky-module) *::before,
+  :is(.lq-module-window, .lq-sticky-module) *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Standalone modules reuse the deck palette through their existing surface utilities. */
+.lq-module-window {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  --studio: var(--lq-bg);
+  --panel: var(--lq-surface-card);
+  --panel-2: var(--lq-surface-well);
+  --ink: var(--lq-ink);
+  --ink-soft: var(--lq-ink-soft);
+  --ink-mute: var(--lq-ink-muted);
+  --border-subtle: var(--lq-border);
+  background: var(--lq-bg);
+  color: var(--lq-ink);
+}
+.lq-module-window > * { min-width: 0; max-width: 100%; }
+.lq-module-window .lq-hermes-log-row > span:last-child { min-width: 0; }
+.lq-module-window :is(.lq-hermes-log-row, .lq-hermes-controls) { flex-wrap: wrap; }
+.lq-module-window .lq-hermes-controls > :is(input, select) { min-width: 0; max-width: 100%; }
+@media (max-height: 420px) {
+  .lq-module-window[data-module="hermes"] .lq-hermes-monitor {
+    overflow-y: auto;
+  }
+  .lq-module-window[data-module="hermes"] .lq-hermes-body {
+    flex: 1 0 280px;
+  }
+}

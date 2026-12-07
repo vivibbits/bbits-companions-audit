@@ -1,0 +1,209 @@
+import React from 'react';
+import type { DeskPetDebugSnapshot } from './DeskPetLayer';
+import { createInitialPetState, petSeed, getCatDimensions, type PetBrainState, type PetBrainOutput, type PetPointerInput, type PetFxEvent } from '../../lib/desktop/pet/petBrain';
+import { createPetRenderer, PET_CANVAS_ANCHOR, PET_CANVAS_H, PET_CANVAS_W, type PetRendererHandle } from '../../lib/desktop/pet/petRenderer';
+import type { DeskPetEntry } from '../../lib/desktop/pet/settings';
+
+export interface PetActor {
+  state: PetBrainState;
+  output: PetBrainOutput | null;
+  debug: DeskPetDebugSnapshot | null;
+  renderer: PetRendererHandle | null;
+  stage: HTMLDivElement | null;
+  canvas: HTMLCanvasElement | null;
+  hitbox: HTMLDivElement | null;
+  pending: PetPointerInput[];
+  down: { x: number; y: number } | null;
+  longPress: number | null;
+  pushFx: (events: readonly PetFxEvent[]) => void;
+}
+
+export function createPetActor(id: string, first: boolean, position?: { x: number; y: number }): PetActor {
+  return {
+    state: createInitialPetState({ ...position, seed: first ? undefined : petSeed(id) }), output: null, debug: null,
+    renderer: null, stage: null, canvas: null, hitbox: null, pending: [], down: null, longPress: null, pushFx: () => { }
+  };
+}
+
+export function actorZ(actor: PetActor): number {
+  return actor.state.mode === 'held' ? 100000 : 1000 + Math.round(actor.state.y) * 4;
+}
+
+export function paintPetActor(actor: PetActor, output: PetBrainOutput, scale: number) {
+  const w = Math.round(PET_CANVAS_W * scale);
+  const h = Math.round(PET_CANVAS_H * scale);
+  const z = actorZ(actor);
+  if (actor.stage) {
+    actor.stage.style.transform = `translate3d(${Math.round(output.x - PET_CANVAS_ANCHOR.x * scale)}px, ${Math.round(output.y - PET_CANVAS_ANCHOR.y * scale)}px, 0)`;
+    actor.stage.style.width = `${w}px`;
+    actor.stage.style.height = `${h}px`;
+    actor.stage.style.zIndex = `${z}`;
+    actor.stage.style.display = output.hidden ? 'none' : '';
+  }
+  if (actor.canvas) {
+    actor.canvas.style.width = `${w}px`;
+    actor.canvas.style.height = `${h}px`;
+  }
+  if (actor.hitbox) {
+    const r = output.interactiveRect;
+    actor.hitbox.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`;
+    actor.hitbox.style.width = `${r.w}px`;
+    actor.hitbox.style.height = `${r.h}px`;
+    actor.hitbox.style.zIndex = `${z + 1}`;
+    actor.hitbox.style.cursor = actor.state.mode === 'held' ? 'grabbing' : 'grab';
+    actor.hitbox.style.display = output.hidden ? 'none' : '';
+  }
+}
+
+interface FloatingFx {
+  id: number;
+  kind: PetFxEvent['kind'];
+  x: number;
+  y: number;
+  dx: number;
+}
+
+/** Only hearts and sparkles are drawn (clean SVG). The old purr squiggle and puff emoji are dropped. */
+const FX_VISIBLE: ReadonlySet<PetFxEvent['kind']> = new Set<PetFxEvent['kind']>(['heart', 'sparkle', 'flash']);
+
+const HEART_PATH = 'M12 21s-7.5-4.6-9.6-9.2C.9 8.4 2.8 4.5 6.4 4.5c2 0 3.7 1.1 5.6 3.2 1.9-2.1 3.6-3.2 5.6-3.2 3.6 0 5.5 3.9 4 7.3C19.5 16.4 12 21 12 21z';
+const SPARKLE_PATH = 'M12 2c.6 4.6 2.4 8.4 10 10-7.6 1.6-9.4 5.4-10 10-.6-4.6-2.4-8.4-10-10 7.6-1.6 9.4-5.4 10-10z';
+
+const FxSprite: React.FC<{ kind: PetFxEvent['kind']; x: number; y: number; dx: number }> = ({ kind, x, y, dx }) => {
+  const ref = React.useRef<HTMLSpanElement | null>(null);
+  React.useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof el.animate !== 'function') return;
+    const anim = el.animate(
+      [
+        { transform: 'translate3d(0,6px,0) scale(0.4)', opacity: 0 },
+        { transform: 'translate3d(0,-6px,0) scale(1)', opacity: 1, offset: 0.25 },
+        { transform: `translate3d(${dx}px,-34px,0) scale(0.9)`, opacity: 0 },
+      ],
+      { duration: kind === 'flash' ? 220 : 900, easing: 'ease-out', fill: 'forwards' },
+    );
+    return () => anim.cancel();
+  }, [dx]);
+  const isHeart = kind === 'heart';
+  if (kind === 'flash') return <span ref={ref} data-pet-flash style={{ position: 'absolute', left: x - 70, top: y - 70,
+    width: 140, height: 140, borderRadius: '50%', background: 'radial-gradient(circle, white 0%, #ffffffcc 15%, #ffffff00 70%)', pointerEvents: 'none' }} />;
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute left-0 top-0 select-none"
+      style={{ transform: `translate3d(${Math.round(x)}px, ${Math.round(y - 26)}px, 0)` }}
+    >
+      <span ref={ref} style={{ display: 'block', opacity: 0 }}>
+        <svg width={isHeart ? 16 : 13} height={isHeart ? 16 : 13} viewBox="0 0 24 24" fill="currentColor"
+          style={{ color: isHeart ? 'var(--sk-accent)' : 'var(--sk-gold, var(--sk-accent))' }}>
+          <path d={isHeart ? HEART_PATH : SPARKLE_PATH} />
+        </svg>
+      </span>
+    </span>
+  );
+};
+
+
+/** Each actor owns its GPU lifecycle and pointer queue; only the parent schedules frames. */
+export function DeskPetActor({ actor, entry, label, scale, brightness, fitPetId, frame = false, hidden, onMenu, onInteract }: {
+  actor: PetActor; entry: DeskPetEntry; label: string; scale: number; brightness: number;
+  fitPetId?: string; frame?: boolean; hidden: boolean; onInteract: () => void; onMenu: (id: string, x: number, y: number) => void;
+}) {
+  const [fxItems, setFxItems] = React.useState<FloatingFx[]>([]);
+  const fxId = React.useRef(0);
+  React.useEffect(() => {
+    const timers = new Set<number>();
+    actor.pushFx = (events) => {
+      const created: FloatingFx[] = [];
+      for (const event of events.filter((e) => FX_VISIBLE.has(e.kind))) {
+        const count = Math.min(4, Math.max(1, event.count));
+        for (let i = 0; i < count; i++) {
+          created.push({
+            id: ++fxId.current,
+            kind: event.kind,
+            x: event.x + (i - (count - 1) / 2) * 18,
+            y: event.y - i * 6,
+            dx: (i % 2 === 0 ? 1 : -1) * 10,
+          });
+        }
+      }
+      if (!created.length) return;
+      setFxItems((prev) => [...prev.slice(-14), ...created]);
+      const timer = window.setTimeout(() => {
+        timers.delete(timer);
+        setFxItems((prev) => prev.filter((fx) => !created.some((item) => item.id === fx.id)));
+      }, 900);
+      timers.add(timer);
+    };
+    return () => { actor.pushFx = () => { }; timers.forEach(window.clearTimeout); };
+  }, [actor]);
+  React.useEffect(() => {
+    if (!actor.canvas) return;
+    const renderer = createPetRenderer(actor.canvas, entry.kind, fitPetId);
+    actor.renderer = renderer;
+    const resize = () => renderer.resize(window.devicePixelRatio || 1);
+    window.addEventListener('resize', resize);
+    return () => {
+      window.removeEventListener('resize', resize);
+      renderer.dispose();
+      if (actor.renderer === renderer) actor.renderer = null;
+    };
+  }, [actor, entry.kind, fitPetId]);
+  React.useEffect(() => { actor.renderer?.setBrightness(brightness); }, [actor, entry.kind, brightness]);
+  const wearKey = Object.values(entry.wear ?? {}).join(',');
+  const wearStylesKey = JSON.stringify(entry.wearStyles ?? {});
+  React.useEffect(() => {
+    void actor.renderer?.setWearables?.(wearKey ? wearKey.split(',') : [], entry.wearStyles);
+  }, [actor, entry.kind, fitPetId, wearKey, wearStylesKey]);
+  const clearLongPress = () => {
+    if (actor.longPress !== null) window.clearTimeout(actor.longPress);
+    actor.longPress = null;
+  };
+  React.useEffect(() => () => { if (actor.longPress !== null) window.clearTimeout(actor.longPress); }, [actor]);
+  const enqueue = (phase: PetPointerInput['phase'], event: React.PointerEvent<HTMLDivElement>) => {
+    actor.pending.push({ phase, x: event.clientX, y: event.clientY, time: actor.state.time + (phase === 'down' ? .001 : phase === 'move' ? .002 : .003) });
+  };
+  const dims = getCatDimensions(scale, entry.kind);
+  const w = Math.round(PET_CANVAS_W * scale);
+  const h = Math.round(PET_CANVAS_H * scale);
+  return <>
+    <div ref={(el) => { actor.stage = el; }} data-pet-stage={entry.id} className="pointer-events-none absolute left-0 top-0" style={{ width: w, height: h, outline: frame ? '1px solid #ffffff88' : undefined }}>
+      <canvas key={entry.kind} ref={(el) => { actor.canvas = el; }} data-pet-id={entry.id} width={PET_CANVAS_W} height={PET_CANVAS_H} className="pointer-events-none block" style={{ width: w, height: h }} />
+      <div className="pet-load-status" aria-live="polite">
+        <span className="pet-is-loading">Loading {label}…</span>
+        <span className="pet-load-failed">Couldn’t load {label}</span>
+      </div>
+    </div>
+    {!hidden ? <div ref={(el) => { actor.hitbox = el; }} role="button" tabIndex={-1}
+      aria-label={`${label} desktop companion`} data-pet-id={entry.id} data-deskpet-hitbox="true"
+      className="deskorb-interactive tauri-interactive pointer-events-auto absolute left-0 top-0 touch-none select-none"
+      style={{ width: dims.hitW, height: dims.hitH, cursor: 'grab' }}
+      onPointerDown={(event) => {
+        if (event.button === 2) return;
+        event.stopPropagation();
+        onInteract();
+        enqueue('down', event);
+        actor.down = { x: event.clientX, y: event.clientY };
+        if (event.pointerType === 'touch') {
+          clearLongPress(); const { clientX, clientY } = event;
+          actor.longPress = window.setTimeout(() => onMenu(entry.id, clientX, clientY), 550);
+        }
+        try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic events */ }
+      }}
+      onPointerMove={(event) => {
+        if (actor.down && Math.hypot(event.clientX - actor.down.x, event.clientY - actor.down.y) > 10) clearLongPress();
+        if ((event.buttons & 1) === 0 && !actor.down) return;
+        enqueue('move', event);
+      }}
+      onPointerUp={(event) => {
+        clearLongPress(); actor.down = null; enqueue('up', event);
+        try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* synthetic events */ }
+      }}
+      onPointerCancel={(event) => { clearLongPress(); actor.down = null; enqueue('up', event); }}
+      onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); clearLongPress(); onMenu(entry.id, event.clientX, event.clientY); }}
+    /> : null}
+    <div style={{ position: 'absolute', inset: 0, zIndex: actorZ(actor) + 2, pointerEvents: 'none' }}>
+      {fxItems.map((fx) => <FxSprite key={fx.id} {...fx} />)}
+    </div>
+  </>;
+}

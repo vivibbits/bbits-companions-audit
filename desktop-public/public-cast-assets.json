@@ -1,0 +1,20 @@
+{
+  "vivi": [],
+  "jingjing": [
+    "face_blink",
+    "face_half",
+    "face_sleep",
+    "face_yawn",
+    "face_happy",
+    "face_annoyed",
+    "face_startled",
+    "face_relaxed"
+  ],
+  "gugugaga": [
+    "face_sleep",
+    "face_yawn",
+    "face_happy",
+    "face_annoyed",
+    "face_startled"
+  ]
+}

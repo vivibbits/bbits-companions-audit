@@ -1,0 +1,180 @@
+/* Neutral fallbacks. Layout and spacing are deliberately outside the skin contract. */
+:root {
+  --sk-btn-h-sm: 36px;
+  --sk-btn-h-md: 44px;
+  --sk-btn-h-lg: 52px;
+  --sk-chat-tip-bg: color-mix(in srgb, var(--sk-warn) 14%, var(--sk-surface));
+  --sk-bg: #f5f5f5;
+  --sk-surface: #ffffff;
+  --sk-surface-raised: #ffffff;
+  --sk-ink: #202020;
+  --sk-ink-soft: #555555;
+  --sk-line: #666666;
+  --sk-accent: #245b45;
+  --sk-on-accent: #ffffff;
+  --sk-success: #245b45;
+  --sk-on-success: #ffffff;
+  --sk-warn: #765900;
+  --sk-on-warn: #ffffff;
+  --sk-danger: #a32738;
+  --sk-on-danger: #ffffff;
+  --sk-focus: #245b45;
+  --sk-radius-s: 4px;
+  --sk-radius-m: 8px;
+  --sk-radius-l: 16px;
+  --sk-radius-xl: 24px;
+  --sk-radius-pill: 999px;
+  --sk-shadow-1: 0 2px 4px #00000020;
+  --sk-shadow-2: 0 8px 24px #00000030;
+  --sk-font-display: system-ui, sans-serif;
+  --sk-font-body: system-ui, sans-serif;
+  --sk-font-mono: ui-monospace, monospace;
+  --sk-motion-fast: 120ms;
+  --sk-motion-base: 180ms;
+  --sk-motion-slow: 260ms;
+  --sk-button-bg: var(--sk-surface);
+  --sk-button-ink: var(--sk-ink);
+  --sk-button-line: var(--sk-line);
+  --sk-button-accent: var(--sk-accent);
+  --sk-button-on-accent: var(--sk-on-accent);
+  --sk-button-radius: var(--sk-radius-m);
+  --sk-button-shadow: var(--sk-shadow-1);
+  --sk-button-focus: var(--sk-focus);
+  --sk-field-bg: var(--sk-surface);
+  --sk-field-ink: var(--sk-ink);
+  --sk-field-line: var(--sk-line);
+  --sk-field-accent: var(--sk-accent);
+  --sk-field-on-accent: var(--sk-on-accent);
+  --sk-field-radius: var(--sk-radius-m);
+  --sk-field-shadow: var(--sk-shadow-1);
+  --sk-field-focus: var(--sk-focus);
+  --sk-chip-bg: var(--sk-surface);
+  --sk-chip-ink: var(--sk-ink);
+  --sk-chip-line: var(--sk-line);
+  --sk-chip-accent: var(--sk-accent);
+  --sk-chip-on-accent: var(--sk-on-accent);
+  --sk-chip-radius: var(--sk-radius-m);
+  --sk-chip-shadow: var(--sk-shadow-1);
+  --sk-chip-focus: var(--sk-focus);
+  --sk-card-bg: var(--sk-surface);
+  --sk-card-ink: var(--sk-ink);
+  --sk-card-line: var(--sk-line);
+  --sk-card-accent: var(--sk-accent);
+  --sk-card-on-accent: var(--sk-on-accent);
+  --sk-card-radius: var(--sk-radius-m);
+  --sk-card-shadow: var(--sk-shadow-1);
+  --sk-card-focus: var(--sk-focus);
+  --sk-sheet-bg: var(--sk-surface);
+  --sk-sheet-ink: var(--sk-ink);
+  --sk-sheet-line: var(--sk-line);
+  --sk-sheet-accent: var(--sk-accent);
+  --sk-sheet-on-accent: var(--sk-on-accent);
+  --sk-sheet-radius: var(--sk-radius-m);
+  --sk-sheet-shadow: var(--sk-shadow-1);
+  --sk-sheet-focus: var(--sk-focus);
+  --sk-timer-bg: var(--sk-surface);
+  --sk-timer-ink: var(--sk-ink);
+  --sk-timer-line: var(--sk-line);
+  --sk-timer-accent: var(--sk-accent);
+  --sk-timer-on-accent: var(--sk-on-accent);
+  --sk-timer-radius: var(--sk-radius-m);
+  --sk-timer-shadow: var(--sk-shadow-1);
+  --sk-timer-focus: var(--sk-focus);
+  --sk-nav-bg: var(--sk-surface);
+  --sk-nav-ink: var(--sk-ink);
+  --sk-nav-line: var(--sk-line);
+  --sk-nav-accent: var(--sk-accent);
+  --sk-nav-on-accent: var(--sk-on-accent);
+  --sk-nav-radius: var(--sk-radius-m);
+  --sk-nav-shadow: var(--sk-shadow-1);
+  --sk-nav-focus: var(--sk-focus);
+  --sk-toast-bg: var(--sk-surface);
+  --sk-toast-ink: var(--sk-ink);
+  --sk-toast-line: var(--sk-line);
+  --sk-toast-accent: var(--sk-accent);
+  --sk-toast-on-accent: var(--sk-on-accent);
+  --sk-toast-radius: var(--sk-radius-m);
+  --sk-toast-shadow: var(--sk-shadow-1);
+  --sk-toast-focus: var(--sk-focus);
+  --sk-progress-bg: var(--sk-surface);
+  --sk-progress-ink: var(--sk-ink);
+  --sk-progress-line: var(--sk-line);
+  --sk-progress-accent: var(--sk-accent);
+  --sk-progress-on-accent: var(--sk-on-accent);
+  --sk-progress-radius: var(--sk-radius-m);
+  --sk-progress-shadow: var(--sk-shadow-1);
+  --sk-progress-focus: var(--sk-focus);
+  --sk-badge-bg: var(--sk-surface);
+  --sk-badge-ink: var(--sk-ink);
+  --sk-badge-line: var(--sk-line);
+  --sk-badge-accent: var(--sk-accent);
+  --sk-badge-on-accent: var(--sk-on-accent);
+  --sk-badge-radius: var(--sk-radius-m);
+  --sk-badge-shadow: var(--sk-shadow-1);
+  --sk-badge-focus: var(--sk-focus);
+  --sk-asset-panel-frame: none;
+  --sk-asset-button-cap: none;
+  --sk-asset-timer-ring: none;
+  --sk-deco-clouds: none;
+  --sk-deco-leaves: none;
+  --sk-deco-bubbles: none;
+}
+@media (prefers-reduced-motion: reduce) { :root, html[data-skin] { --sk-motion-fast: 0ms; --sk-motion-base: 0ms; --sk-motion-slow: 0ms; } }
+
+:root { --sk-deco-shadow: drop-shadow(0 6px 12px color-mix(in srgb, var(--sk-ink) 16%, transparent)); }
+
+/* Sticky surfaces also inherit the shared skin outside the widget. */
+:root {
+--sk-pk-green: var(--sk-accent);
+--sk-pk-ink: var(--sk-ink);
+--sk-pk-kraft-lit: var(--sk-surface-raised);
+--sk-pk-radius-sm: var(--sk-radius-s);
+--sk-pk-rule: var(--sk-line);
+--sk-pk-rule-soft: var(--sk-line);
+--sk-pk-grain: var(--sk-grain);
+--sk-pk-touch: var(--sk-touch);
+--sk-pk-dur-fast: var(--sk-motion-fast);
+--sk-pk-ease: var(--sk-ease);
+--sk-pk-keyline: var(--sk-keyline);
+--sk-pk-display-weight: var(--sk-display-weight);
+--sk-pk-label-weight: var(--sk-label-weight);
+}
+
+:root {
+  --sk-safe-top: var(--safe-top, 0px);
+  --sk-safe-bottom: var(--safe-bottom, 0px);
+  --sk-safe-left: var(--safe-left, 0px);
+  --sk-safe-right: var(--safe-right, 0px);
+  --sk-android-inset-top: var(--android-inset-top, 0px);
+}
+
+:root { --sk-text-shadow:none; }
+
+/* Shared responsive type scale: skins change typefaces, never layout density. */
+:root {
+ --sk-type-body:16px;
+ --sk-type-label:14px;
+ --sk-type-caption:12px;
+ --sk-type-heading:24px;
+ --sk-type-heading-line:32px;
+ --sk-type-task:18px;
+ --sk-type-timer:40px;
+}
+@media(min-width:1025px){
+ :root {
+  --sk-type-body:16px;
+  --sk-type-label:14px;
+  --sk-type-caption:12px;
+  --sk-type-heading:24px;
+  --sk-type-heading-line:32px;
+  --sk-type-task:20px;
+  --sk-type-timer:56px;
+ }
+}
+
+/* Contrast inks for user-owned note stock. */
+:root { --sk-note-ink-light:#000000; --sk-note-ink-dark:#ffffff; }
+
+:root { --sk-row-bg: var(--sk-surface); --sk-row-ink: var(--sk-ink); --sk-row-next: var(--sk-surface-raised); }
+
+:root{--sk-garden-radius:22px;--sk-garden-badge-ink:var(--sk-on-gold)}

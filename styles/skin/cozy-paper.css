@@ -1,0 +1,591 @@
+/* ---------------------------------------------------------------------------
+   COZY PAPER — painted paper parts (opt-in skin).
+
+   Contract tokens live in styles/deck-skins.css. Everything here is scoped to
+   html[data-skin="cozy-paper"], so no other skin changes.
+
+   Art: public/assets/skins/cozy/<group>/<name>.svg, copied unchanged from
+   unity-port/skin/ui-svg-ready (never recoloured).
+
+   9-slice rule: border-width 0, border-image <slice> / <iw> / 0 stretch, and
+   padding keeps the text off the decorated corners. Every iw is slice x k with
+   one k per part, so the corners keep their shape. The numbers in the PARTS
+   block below come from unity-port/ui/scope/role-map.json ("parts", "bg",
+   "fill_inset", "slider"); when that file changes, change only this block.
+   --------------------------------------------------------------------------- */
+html[data-skin="cozy-paper"] {
+  --cz-cocoa: #5a3f33;
+  --cz-btn-ink: #46302c;
+  --cz-focus: #763b62;
+  /* Paper colour under the text of each part (sampled from the art). The
+     contrast guard (lib/ui/contrastGuard.ts) cannot see border-image art, so
+     each part also carries this colour as a zero-size gradient: it paints
+     nothing, but the guard reads it as the surface behind the text. */
+  --cz-paper: #fde3c0;
+  --cz-ribbon-paper: #fce8cf;
+
+  /* ---- PARTS (role-map.json) ------------------------------------------- */
+  /* .surf-modal / .surf-popover: derived/dialog-card-notail (L2-dialogue-card with the tail corner rebuilt as a mirror of its top-left; only speech bubbles keep the tail), k = 0.25 */
+  --cz-modal-src: url("/assets/skins/cozy/derived/dialog-card-notail.svg");
+  /* Slices measured on the no-tail art (1712 x 636): the corner curves end
+     151 units in; the bottom-right flowers start 242 units from the bottom
+     and 374 from the right, and an outline stroke reaches x = 1319, so the
+     right slice is 400 and the bottom 250. The left slice (326) keeps the
+     hairline at x = 322 inside the corner. Every edge band between the
+     slices is plain paper or plain outline, so only those stretch.
+     Pads: top = the corner tile height, so no text sits in a top corner
+     tile; bottom = 31 units of rim x k plus a margin, so there is no empty
+     gap where the tail used to be. */
+  --cz-modal-slice: 180 400 250 326 fill;
+  --cz-modal-iw: 45px 100px 62.5px 81.5px;
+  --cz-modal-pad: 45px 26px 18px 22px;
+  /* .surf-tooltip: same art, k = 0.15; min size = the corner tiles */
+  --cz-tip-iw: 27px 60px 37.5px 48.9px;
+  --cz-tip-pad: 27px 16px 11px 14px;
+  --cz-tip-min-h: 64.5px;
+  --cz-tip-min-w: 108.9px;
+  /* .k-chip / .k-pill / .k-badge: shop/shop-price-tag-blank (183 x 58), k = 0.69 */
+  --cz-chip-src: url("/assets/skins/cozy/shop/shop-price-tag-blank.svg");
+  --cz-chip-slice: 29 fill;
+  --cz-chip-iw: 20px;
+  --cz-chip-h: 40px;
+  --cz-chip-pad: 0 16px;
+  --cz-chip-paper: #f9dac8;
+  /* .bar (generic progress) track and .bar b fill; fill_inset [t r b l] */
+  --cz-gbar-slice: 38 40 38 40 fill;
+  --cz-gbar-iw: 9.87px 10.39px 9.87px 10.39px;
+  --cz-gbar-fill-slice: 17 fill;
+  --cz-gbar-fill-iw: 4.5px;
+  --cz-gbar-inset: 5.7px 5.5px 5.2px 5.5px;
+  /* .surf-sheet / .surf-page and .k-card: s1-pet-controls/tray-card-normal */
+  --cz-sheet-src: url("/assets/skins/cozy/s1-pet-controls/tray-card-normal.svg");
+  --cz-sheet-slice: 80 68 50 90 fill;
+  --cz-sheet-iw: 35.2px 29.92px 22px 39.6px;
+  --cz-sheet-pad: 38px 32px 26px 40px;
+  --cz-card-iw: 22.4px 19.04px 14px 25.2px;
+  --cz-card-pad: 10px 16px 10px 28px;
+  /* .k-button (primary / danger / disabled): real border width 16, slice 44 */
+  --cz-btn-slice: 44 fill;
+  --cz-btn-border: 16px;
+  /* .k-button.v-secondary: leaf button */
+  --cz-btn2-slice: 64 44 44 106 fill;
+  --cz-btn2-iw: 23.27px 16px 16px 38.55px;
+  --cz-btn2-pad: 0 34px;
+  /* .k-title: s5-chrome/ribbon-header-sage, fixed height, one line */
+  --cz-ribbon-src: url("/assets/skins/cozy/s5-chrome/ribbon-header-sage.svg");
+  --cz-ribbon-slice: 60 100 70 100 fill;
+  --cz-ribbon-iw: 26.4px 44px 30.8px 44px;
+  --cz-ribbon-pad: 2px 48px 12px;
+  --cz-ribbon-h: 57px;
+  /* .k-toast: pet-menu-parts/toast-banner */
+  --cz-toast-src: url("/assets/skins/cozy/pet-menu-parts/toast-banner.svg");
+  --cz-toast-slice: 85 140 85 140 fill;
+  --cz-toast-iw: 34px 56px 34px 56px;
+  --cz-toast-pad: 8px 64px;
+  /* .k-tab: shop/shop-tab-shop-blank */
+  --cz-tab-src: url("/assets/skins/cozy/shop/shop-tab-shop-blank.svg");
+  --cz-tab-slice: 40 50 10 50 fill;
+  --cz-tab-iw: 20px 25px 5px 25px;
+  /* .inp: s5-chrome/input-cream-idle */
+  --cz-inp-slice: 48 fill;
+  --cz-inp-iw: 18px;
+  /* .sl (track) and .sl:before (fill): derived/slider-*; slider.track_h 15, knob 24 */
+  --cz-sl-slice: 24 26 24 26 fill;
+  --cz-sl-iw: 7.27px 7.88px 7.27px 7.88px;
+  --cz-sl-h: 15px;
+  --cz-knob: 24px;
+  /* .bar-energy / .bar-tummy tracks, fills and fill_inset [t r b l] */
+  --cz-energy-slice: 55 55 55 108 fill;
+  --cz-energy-iw: 10px 10px 10px 19.64px;
+  --cz-energy-fill-slice: 18 fill;
+  --cz-energy-fill-iw: 3.3px;
+  --cz-energy-inset: 7.9px 3.8px 5.45px 17.3px;
+  --cz-tummy-slice: 56 56 56 116 fill;
+  --cz-tummy-iw: 10px 10px 10px 20.7px;
+  --cz-tummy-fill-slice: 17 fill;
+  --cz-tummy-fill-iw: 3.05px;
+  --cz-tummy-inset: 7.77px 3.93px 6.16px 18.75px;
+  --cz-bar-h: 20px;
+  /* bg parts: background-size contain (role-map "bg_fit") */
+  --cz-toggle-w: 59px;
+  --cz-toggle-h: 32px;
+}
+
+@layer skin-top {
+  /* ---- focus: one visible ring everywhere --------------------------------- */
+  html[data-skin="cozy-paper"] :focus-visible {
+    outline: 3px solid var(--cz-focus) !important;
+    outline-offset: 2px !important;
+  }
+
+  /* ---- shared 9-slice mechanics ------------------------------------------- */
+  html[data-skin="cozy-paper"] :is(
+    [data-deskpet-menu],
+    [data-ui="modal"],
+    [data-ui="ribbon"],
+    [data-ui="pet-title"],
+    [data-ui="modal-tabs"] > button:is([aria-current="page"], [class*="bg-[var(--sk-accent)]"]),
+    .lq-btn-ghost,
+    .lq-card-surface,
+    .lq-toast-wrap
+  ) {
+    border-style: solid !important;
+    border-width: 0 !important;
+    border-color: transparent !important;
+    border-image-source: var(--cz-src) !important;
+    border-image-slice: var(--cz-slice) !important;
+    border-image-width: var(--cz-iw) !important;
+    border-image-outset: 0 !important;
+    border-image-repeat: stretch !important;
+    background: linear-gradient(var(--cz-under, var(--cz-paper)), var(--cz-under, var(--cz-paper))) 0 0 / 0 0 no-repeat !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    border-radius: 0 !important;
+  }
+
+  /* ---- surfaces ------------------------------------------------------------ */
+  html[data-skin="cozy-paper"] :is([data-deskpet-menu], [data-ui="modal"]) {
+    --cz-src: var(--cz-modal-src);
+    --cz-slice: var(--cz-modal-slice);
+    --cz-iw: var(--cz-modal-iw);
+    padding: var(--cz-modal-pad) !important;
+    color: var(--sk-ink) !important;
+    /* children that paint "chrome" colours show the paper through */
+    --sk-chrome: transparent;
+    --sk-chrome-soft: transparent;
+    --sk-chrome-line: rgba(156, 123, 110, 0.35);
+    --sk-surface-raised: rgba(255, 255, 255, 0.5);
+    --sk-border: rgba(156, 123, 110, 0.35);
+  }
+  html[data-skin="cozy-paper"] .lq-card-surface {
+    --cz-src: var(--cz-sheet-src);
+    --cz-slice: var(--cz-sheet-slice);
+    --cz-iw: var(--cz-card-iw);
+    padding: var(--cz-card-pad) !important;
+  }
+
+  /* ---- ribbon titles: one line, fixed height, dark ink ---------------------- */
+  html[data-skin="cozy-paper"] :is([data-ui="ribbon"], [data-ui="pet-title"]) {
+    --cz-src: var(--cz-ribbon-src);
+    --cz-slice: var(--cz-ribbon-slice);
+    --cz-iw: var(--cz-ribbon-iw);
+    --cz-under: var(--cz-ribbon-paper);
+    display: block !important;
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: var(--cz-ribbon-h) !important;
+    min-height: 0 !important;
+    padding: var(--cz-ribbon-pad) !important;
+    line-height: 43px !important;
+    font-size: 16px !important;
+    font-weight: 700 !important;
+    color: var(--cz-cocoa) !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  /* ---- buttons ------------------------------------------------------------- */
+  html[data-skin="cozy-paper"] :is(.lq-btn-primary, .game-cap-primary, [data-ui="pet-primary"]) {
+    border-style: solid !important;
+    border-width: var(--cz-btn-border) !important;
+    border-color: transparent !important;
+    border-image: url("/assets/skins/cozy/s5-chrome/btn-primary-blank-normal.svg") var(--cz-btn-slice) / var(--cz-btn-border) / 0 stretch !important;
+    background: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    color: var(--cz-btn-ink) !important;
+    font-weight: 700 !important;
+  }
+  html[data-skin="cozy-paper"] :is(.lq-btn-primary, .game-cap-primary, [data-ui="pet-primary"]):hover:not(:disabled) {
+    border-image-source: url("/assets/skins/cozy/s5-chrome/btn-primary-blank-hover.svg") !important;
+  }
+  html[data-skin="cozy-paper"] :is(.lq-btn-primary, .game-cap-primary, [data-ui="pet-primary"]):active:not(:disabled) {
+    border-image-source: url("/assets/skins/cozy/s5-chrome/btn-primary-blank-pressed.svg") !important;
+  }
+  html[data-skin="cozy-paper"] :is(.lq-btn-primary, .game-cap-primary, [data-ui="pet-primary"]):disabled {
+    border-image-source: url("/assets/skins/cozy/s5-chrome/btn-primary-blank-disabled.svg") !important;
+  }
+  /* Danger: no hover / pressed art exists, so state shows by a 1px press. */
+  html[data-skin="cozy-paper"] :is(.lq-btn-primary, button)[class*="bg-[var(--sk-danger)]"] {
+    border-style: solid !important;
+    border-width: var(--cz-btn-border) !important;
+    border-color: transparent !important;
+    border-image: url("/assets/skins/cozy/s5-chrome/btn-danger-blank.svg") var(--cz-btn-slice) / var(--cz-btn-border) / 0 stretch !important;
+    background: none !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    color: var(--cz-btn-ink) !important;
+  }
+  html[data-skin="cozy-paper"] button[class*="bg-[var(--sk-danger)]"]:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  html[data-skin="cozy-paper"] .lq-btn-ghost {
+    --cz-src: url("/assets/skins/cozy/s5-chrome/btn-secondary-blank-normal.svg");
+    --cz-slice: var(--cz-btn2-slice);
+    --cz-iw: var(--cz-btn2-iw);
+    padding: var(--cz-btn2-pad) !important;
+    min-height: 44px !important;
+    color: var(--cz-btn-ink) !important;
+  }
+  html[data-skin="cozy-paper"] .lq-btn-ghost:hover:not(:disabled) {
+    --cz-src: url("/assets/skins/cozy/s5-chrome/btn-secondary-blank-hover.svg");
+  }
+  html[data-skin="cozy-paper"] .lq-btn-ghost:active:not(:disabled) {
+    --cz-src: url("/assets/skins/cozy/s5-chrome/btn-secondary-blank-pressed.svg");
+  }
+  /* Round buttons: background art, contain, never stretched. */
+  html[data-skin="cozy-paper"] [data-ui="round-button"] {
+    width: 40px !important;
+    height: 40px !important;
+    flex: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: url("/assets/skins/cozy/s10-ui-extra/btn-round-blank-normal.svg") center / contain no-repeat !important;
+    color: var(--cz-btn-ink) !important;
+  }
+  html[data-skin="cozy-paper"] [data-ui="round-button"]:active {
+    background-image: url("/assets/skins/cozy/s10-ui-extra/btn-round-blank-pressed.svg") !important;
+  }
+  html[data-skin="cozy-paper"] [data-ui="round-button"]:disabled {
+    background-image: url("/assets/skins/cozy/s10-ui-extra/btn-round-blank-disabled.svg") !important;
+  }
+
+  /* ---- toast ----------------------------------------------------------------- */
+  html[data-skin="cozy-paper"] .lq-toast-wrap {
+    --cz-src: var(--cz-toast-src);
+    --cz-slice: var(--cz-toast-slice);
+    --cz-iw: var(--cz-toast-iw);
+    padding: var(--cz-toast-pad) !important;
+    min-height: 68px !important;
+    color: var(--cz-cocoa) !important;
+  }
+
+  /* ---- text inputs in the modal and pet menu: s5-chrome/input-cream ---------- */
+  html[data-skin="cozy-paper"] :is([data-ui="modal"], [data-deskpet-menu]) :is(input:is([type="text"], [type="password"], [type="email"], [type="url"], [type="number"], [type="search"], :not([type])), select) {
+    border-style: solid !important;
+    border-width: 0 !important;
+    border-color: transparent !important;
+    border-image: url("/assets/skins/cozy/s5-chrome/input-cream-idle.svg") var(--cz-inp-slice) / var(--cz-inp-iw) / 0 stretch !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    min-height: 40px !important;
+    padding: 0 14px !important;
+    color: var(--sk-ink) !important;
+  }
+  html[data-skin="cozy-paper"] :is([data-ui="modal"], [data-deskpet-menu]) :is(input:is([type="text"], [type="password"], [type="email"], [type="url"], [type="number"], [type="search"], :not([type])), select):focus {
+    border-image-source: url("/assets/skins/cozy/s5-chrome/input-cream-focus.svg") !important;
+  }
+
+  /* ---- the bottom-right flowers (93.5 x 60.5 px at k = 0.25) ---------------------
+     The bottom pad is small, so text must keep out of the flower corner by
+     itself: the pet menu's closing hint wraps short of it, and scrolled
+     modal content can scroll clear of it at the end. */
+  html[data-skin="cozy-paper"] [data-deskpet-menu] > p:last-child {
+    padding-right: calc(93.5px - 26px) !important;
+  }
+  html[data-skin="cozy-paper"] [data-ui="modal"] .overflow-y-auto {
+    padding-bottom: calc(60.5px + 8px) !important;
+  }
+
+  /* ---- settings modal ----------------------------------------------------------- */
+  html[data-skin="cozy-paper"] [data-ui="modal"] > :first-child {
+    border-bottom-color: var(--sk-chrome-line) !important;
+  }
+  html[data-skin="cozy-paper"] [data-ui="modal-tabs"] {
+    background: none !important;
+  }
+  html[data-skin="cozy-paper"] [data-ui="modal-tabs"] > button {
+    min-height: 44px !important;
+    color: var(--sk-ink) !important;
+  }
+  html[data-skin="cozy-paper"] [data-ui="modal-tabs"] > button:is([aria-current="page"], [class*="bg-[var(--sk-accent)]"]) {
+    --cz-src: var(--cz-tab-src);
+    --cz-slice: var(--cz-tab-slice);
+    --cz-iw: var(--cz-tab-iw);
+    padding: 6px 22px !important;
+    color: var(--cz-btn-ink) !important;
+  }
+
+  /* ---- desk pet menu ------------------------------------------------------------- */
+  html[data-skin="cozy-paper"] [data-deskpet-menu] [role^="menuitem"] {
+    min-height: 40px !important;
+    border-radius: 12px !important;
+  }
+  html[data-skin="cozy-paper"] [data-deskpet-menu] [role^="menuitem"]:hover {
+    background-color: rgba(255, 255, 255, 0.5) !important;
+  }
+  html[data-skin="cozy-paper"] [data-deskpet-menu] [data-ui="pet-primary"] {
+    min-height: 48px !important;
+    margin: 4px 0 !important;
+    padding-left: 6px !important;
+    padding-right: 6px !important;
+  }
+  html[data-skin="cozy-paper"] [data-deskpet-menu] [data-ui="pet-primary"] > span {
+    color: var(--cz-btn-ink) !important;
+  }
+  /* nav rows: a pet-menu icon in front, chevron pushed to the end */
+  html[data-skin="cozy-paper"] [data-ui="pet-nav"] {
+    justify-content: flex-start !important;
+  }
+  html[data-skin="cozy-paper"] [data-ui="pet-nav"]::before {
+    content: "";
+    flex: none;
+    width: 28px;
+    height: 28px;
+    background: var(--cz-icon, none) center / contain no-repeat;
+  }
+  html[data-skin="cozy-paper"] [data-ui="pet-nav"] > :last-child {
+    margin-left: auto;
+  }
+  html[data-skin="cozy-paper"] [data-ui="pet-nav"][data-icon="pet"] { --cz-icon: url("/assets/skins/cozy/pet-menu-icons/pet.svg"); }
+  html[data-skin="cozy-paper"] [data-ui="pet-nav"][data-icon="toys"] { --cz-icon: url("/assets/skins/cozy/pet-menu-icons/toys.svg"); }
+  html[data-skin="cozy-paper"] [data-ui="pet-nav"][data-icon="beds"] { --cz-icon: url("/assets/skins/cozy/pet-menu-icons/beds.svg"); }
+  html[data-skin="cozy-paper"] [data-ui="pet-nav"][data-icon="settings"] { --cz-icon: url("/assets/skins/cozy/pet-menu-icons/settings.svg"); }
+
+  /* back row: the round back art sits on the ribbon's left tail */
+  html[data-skin="cozy-paper"] [data-ui="pet-back-row"] {
+    position: relative !important;
+    display: block !important;
+    border-bottom: 0 !important;
+    padding: 0 !important;
+    margin: 0 0 4px !important;
+  }
+  html[data-skin="cozy-paper"] [data-ui="pet-back"] {
+    position: absolute !important;
+    left: 0;
+    top: 6px;
+    z-index: 1;
+    width: 40px !important;
+    min-width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 50% !important;
+    color: transparent !important;
+    background: url("/assets/skins/cozy/pet-menu-parts/btn-back-arrow.svg") center / contain no-repeat !important;
+  }
+
+  /* toggles: the On/Off text stays in the DOM (accessible name unchanged) */
+  html[data-skin="cozy-paper"] [data-ui="pet-toggle"] {
+    flex: none !important;
+    width: var(--cz-toggle-w) !important;
+    height: var(--cz-toggle-h) !important;
+    overflow: hidden !important;
+    color: transparent !important;
+    background: url("/assets/skins/cozy/pet-menu-parts/toggle-off.svg") center / contain no-repeat !important;
+  }
+  html[data-skin="cozy-paper"] [data-ui="pet-toggle"][data-on="true"] {
+    background-image: url("/assets/skins/cozy/pet-menu-parts/toggle-on.svg") !important;
+  }
+
+  /* sliders: track (wrapper), fill (::before), knob (thumb) */
+  html[data-skin="cozy-paper"] [data-ui="pet-slider"] {
+    display: block !important;
+    position: relative !important;
+    box-sizing: border-box !important;
+    height: var(--cz-sl-h) !important;
+    margin: 6px 0 6px !important;
+    border-style: solid !important;
+    border-width: 0 !important;
+    border-image: url("/assets/skins/cozy/derived/slider-track.svg") var(--cz-sl-slice) / var(--cz-sl-iw) / 0 stretch !important;
+  }
+  /* The native thumb centre runs from knob/2 to 100% - knob/2, so the fill
+     ends there too (the knob stays centred on the fill end). */
+  html[data-skin="cozy-paper"] [data-ui="pet-slider"]::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: var(--cz-sl-h);
+    width: calc(var(--cz-knob) / 2 + var(--v, 0) * (100% - var(--cz-knob)));
+    min-width: 16px;
+    box-sizing: border-box;
+    border-style: solid;
+    border-width: 0;
+    border-image: url("/assets/skins/cozy/derived/slider-fill.svg") var(--cz-sl-slice) / var(--cz-sl-iw) / 0 stretch;
+    pointer-events: none;
+  }
+  html[data-skin="cozy-paper"] [data-ui="pet-slider"] > input[type="range"] {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    position: absolute !important;
+    left: 0 !important;
+    top: calc((var(--cz-sl-h) - var(--cz-knob)) / 2) !important;
+    width: 100% !important;
+    height: var(--cz-knob) !important;
+    margin: 0 !important;
+    background: transparent !important;
+    z-index: 1;
+  }
+  html[data-skin="cozy-paper"] [data-ui="pet-slider"] > input[type="range"]::-webkit-slider-runnable-track {
+    height: var(--cz-knob);
+    background: transparent;
+    border: 0;
+  }
+  html[data-skin="cozy-paper"] [data-ui="pet-slider"] > input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: var(--cz-knob);
+    height: var(--cz-knob);
+    border: 0;
+    background: url("/assets/skins/cozy/derived/slider-knob.svg") center / contain no-repeat;
+  }
+  html[data-skin="cozy-paper"] [data-ui="pet-slider"] > input[type="range"]::-moz-range-track {
+    height: var(--cz-knob);
+    background: transparent;
+    border: 0;
+  }
+  html[data-skin="cozy-paper"] [data-ui="pet-slider"] > input[type="range"]::-moz-range-thumb {
+    width: var(--cz-knob);
+    height: var(--cz-knob);
+    border: 0;
+    border-radius: 0;
+    background: url("/assets/skins/cozy/derived/slider-knob.svg") center / contain no-repeat;
+  }
+
+  /* needs: label and word on one line, the bar full width below */
+  html[data-skin="cozy-paper"] [data-deskpet-needs] {
+    border-bottom: 0 !important;
+  }
+  html[data-skin="cozy-paper"] [data-deskpet-needs] > div {
+    flex-wrap: wrap !important;
+    row-gap: 2px !important;
+  }
+  html[data-skin="cozy-paper"] [data-deskpet-needs] > div > :first-child {
+    flex: 1 1 auto !important;
+    color: var(--sk-ink) !important;
+  }
+  /* The track's padding is the fill_inset, so the inline width % of the fill
+     is (track - left - right) x value, exactly role-map's formula. */
+  html[data-skin="cozy-paper"] [data-deskpet-needs] [role="meter"] {
+    order: 3;
+    flex: 1 0 100% !important;
+    box-sizing: border-box !important;
+    height: var(--cz-bar-h) !important;
+    overflow: visible !important;
+    border-style: solid !important;
+    border-width: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+  }
+  html[data-skin="cozy-paper"] [data-deskpet-needs] [role="meter"] > span {
+    min-width: 9px;
+    box-sizing: border-box !important;
+    border-style: solid !important;
+    border-width: 0 !important;
+    border-radius: 0 !important;
+    background: none !important;
+  }
+  html[data-skin="cozy-paper"] [data-deskpet-needs] [role="meter"][aria-label="Energy"] {
+    border-image: url("/assets/skins/cozy/pet-menu-parts/bar-energy-empty.svg") var(--cz-energy-slice) / var(--cz-energy-iw) / 0 stretch !important;
+    padding: var(--cz-energy-inset) !important;
+  }
+  html[data-skin="cozy-paper"] [data-deskpet-needs] [role="meter"][aria-label="Energy"] > span {
+    border-image: url("/assets/skins/cozy/derived/bar-fill-energy.svg") var(--cz-energy-fill-slice) / var(--cz-energy-fill-iw) / 0 stretch !important;
+  }
+  html[data-skin="cozy-paper"] [data-deskpet-needs] [role="meter"][aria-label="Tummy"] {
+    border-image: url("/assets/skins/cozy/pet-menu-parts/bar-tummy-empty.svg") var(--cz-tummy-slice) / var(--cz-tummy-iw) / 0 stretch !important;
+    padding: var(--cz-tummy-inset) !important;
+  }
+  html[data-skin="cozy-paper"] [data-deskpet-needs] [role="meter"][aria-label="Tummy"] > span {
+    border-image: url("/assets/skins/cozy/derived/bar-fill.svg") var(--cz-tummy-fill-slice) / var(--cz-tummy-fill-iw) / 0 stretch !important;
+  }
+
+  /* ---- tooltips: the no-tail card at k = 0.15 (only speech bubbles get a tail) */
+  html[data-skin="cozy-paper"] :is([role="tooltip"], .lq-control-tooltip) {
+    border-style: solid !important;
+    border-width: 0 !important;
+    border-color: transparent !important;
+    border-image: var(--cz-modal-src) var(--cz-modal-slice) / var(--cz-tip-iw) / 0 stretch !important;
+    border-radius: 0 !important;
+    background: linear-gradient(var(--cz-paper), var(--cz-paper)) 0 0 / 0 0 no-repeat !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    box-sizing: border-box !important;
+    min-height: var(--cz-tip-min-h) !important;
+    min-width: var(--cz-tip-min-w) !important;
+    padding: var(--cz-tip-pad) !important;
+    color: var(--sk-ink) !important;
+  }
+
+  /* ---- chips, pills and badges: the blank price tag, fixed height -------------- */
+  html[data-skin="cozy-paper"] :is(.lq-chip, .lq-scope-badge, .lq-status-pill, .profile-choices > button) {
+    display: inline-flex !important;
+    align-items: center !important;
+    box-sizing: border-box !important;
+    height: var(--cz-chip-h) !important;
+    min-height: var(--cz-chip-h) !important;
+    min-width: calc(var(--cz-chip-iw) * 2) !important;
+    padding: var(--cz-chip-pad) !important;
+    border-style: solid !important;
+    border-width: 0 !important;
+    border-color: transparent !important;
+    border-image: var(--cz-chip-src) var(--cz-chip-slice) / var(--cz-chip-iw) / 0 stretch !important;
+    border-radius: 0 !important;
+    background: linear-gradient(var(--cz-chip-paper), var(--cz-chip-paper)) 0 0 / 0 0 no-repeat !important;
+    box-shadow: none !important;
+    color: var(--cz-btn-ink) !important;
+    white-space: nowrap !important;
+  }
+
+  /* ---- generic progress bars: plain track art, separate fill pill -------------
+     The track's padding is the fill_inset, so the fill's width % resolves
+     against the content box: (track - left - right) x value. */
+  html[data-skin="cozy-paper"] :is(progress, .step-checklist-bar, .td-progress-bar-track, .grow-meter) {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    display: block !important;
+    box-sizing: border-box !important;
+    height: var(--cz-bar-h) !important;
+    min-height: var(--cz-bar-h) !important;
+    min-width: calc(10.39px * 2) !important;
+    padding: var(--cz-gbar-inset) !important;
+    overflow: hidden !important;
+    border-style: solid !important;
+    border-width: 0 !important;
+    border-color: transparent !important;
+    border-image: url("/assets/skins/cozy/derived/bar-track.svg") var(--cz-gbar-slice) / var(--cz-gbar-iw) / 0 stretch !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    color: transparent !important;
+  }
+  html[data-skin="cozy-paper"] :is(.step-checklist-bar > span, .td-progress-bar-track > .td-progress-bar-fill, .grow-meter > span) {
+    display: block !important;
+    position: static !important;
+    box-sizing: border-box !important;
+    height: 100% !important;
+    border-style: solid !important;
+    border-width: 0 !important;
+    border-color: transparent !important;
+    border-image: url("/assets/skins/cozy/derived/bar-fill.svg") var(--cz-gbar-fill-slice) / var(--cz-gbar-fill-iw) / 0 stretch !important;
+    border-radius: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  html[data-skin="cozy-paper"] progress::-webkit-progress-bar {
+    background: transparent !important;
+    border-radius: 0 !important;
+  }
+  html[data-skin="cozy-paper"] progress::-webkit-progress-value {
+    box-sizing: border-box;
+    border-style: solid;
+    border-width: 0;
+    border-image: url("/assets/skins/cozy/derived/bar-fill.svg") var(--cz-gbar-fill-slice) / var(--cz-gbar-fill-iw) / 0 stretch;
+    border-radius: 0;
+    background: none !important;
+  }
+  html[data-skin="cozy-paper"] progress::-moz-progress-bar {
+    border-style: solid;
+    border-width: 0;
+    border-image: url("/assets/skins/cozy/derived/bar-fill.svg") var(--cz-gbar-fill-slice) / var(--cz-gbar-fill-iw) / 0 stretch;
+    border-radius: 0;
+    background: none !important;
+  }
+}
