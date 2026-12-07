@@ -7,9 +7,9 @@ Meet Little Vivi, a tiny 3D cat companion who keeps you company while you work. 
 
 ![Little Vivi in a Santa hat sitting in her pet bed](media/little-vivi-gameplay.png)
 
-https://github.com/user-attachments/assets/341c9c1e-a284-40e0-8c2f-aa4244f8d3b2
+![Animated gameplay from BBits Companions v0.1.7](https://github.com/user-attachments/assets/a3ed2fff-3831-4eda-9fb2-6b57180b0451)
 
-[Watch on YouTube instead](https://youtu.be/ZW3qXFBP17c) · [Download the original sample clip (MP4)](media/BBits-Companions-Gameplay.mp4)
+[Watch the original on YouTube with sound](https://youtu.be/ZW3qXFBP17c) · [Download the original sample clip (MP4)](media/BBits-Companions-Gameplay.mp4)
 
 ## What you can do
 - See Little Vivi wander, play, and nap right on your desktop. Other companions are included too.
