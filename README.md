@@ -1,26 +1,20 @@
 # BBits Companions
 **By BeautyInBits (BBits)** · Windows x64 · Early Access
 
-A little company for your desktop. Keep animated companions nearby, make them a cozy spot to rest, or set a focus timer while you work.
+Meet Little Vivi, a tiny 3D cat companion who keeps you company while you work. Give her a cozy place to nap, put out a toy, or start a focus timer together.
 
-![BBits Companions with Ash Bed in a clean desktop preview](media/01-companion-and-ash-bed.png)
+### See Little Vivi in action
 
-### See it in action
-
-[![Watch BBits Companions v0.1.7 gameplay on YouTube](https://i.ytimg.com/vi/ZW3qXFBP17c/hqdefault.jpg)](https://youtu.be/ZW3qXFBP17c)
+[![Little Vivi in a Santa hat sitting in her pet bed. Click to watch the v0.1.7 gameplay demo.](media/little-vivi-gameplay.png)](https://youtu.be/ZW3qXFBP17c)
 
 [Watch the v0.1.7 gameplay demo on YouTube](https://youtu.be/ZW3qXFBP17c) · [Download the original sample clip (MP4)](media/BBits-Companions-Gameplay.mp4)
 
 ## What you can do
-- Meet Little Vivi, Vivi, Jingjing, and Gugugaga.
+- See Little Vivi wander, play, and nap right on your desktop. Other companions are included too.
 - Place toys and beds around your screen. Try Ash Bed for a nap.
 - Open the Placement Workshop to move and rotate supported items, with a live preview.
 - Play with the Giant Fidget Keycap, with six keyboard sound profiles based on real recordings.
 - Set a focus timer and play music without leaving your desktop.
-
-![Live item rotation in the Placement Workshop](media/02-placement-workshop.png)
-
-![Jingjing napping on Ash Bed](media/03-jingjing-napping.png)
 
 ## A note from Vivi
 
