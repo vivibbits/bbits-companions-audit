@@ -3,9 +3,15 @@
 
 Meet Little Vivi, a tiny 3D cat companion who keeps you company while you work. Give her a cozy place to nap, put out a toy, or start a focus timer together.
 
-### See BBits Companions in action
+### Meet Little Vivi, Gugugaga, and Jingjing
 
-[![Bloom Music unfolds and takes off above the desktop companions](media/v0.1.11/boombox-takes-off.gif)](https://github.com/vivibbits/bbits-companions-audit/releases/download/v0.1.11/BBits-Companions-Desktop-Demo.gif)
+![Little Vivi, Gugugaga and Jingjing moving and playing on the desktop](media/v0.1.11/little-vivi-gugugaga-jingjing.gif)
+
+### More moments from the desktop
+
+| Bloom Music takes off | Climbing a desktop window | Decorating the Christmas tree |
+| --- | --- | --- |
+| ![The Boombox unfolds and flies](media/v0.1.11/boombox-takes-off.gif) | ![Companions hop onto an open window](media/v0.1.11/window-perch.gif) | ![The Christmas tree changes in Decorator Studio](media/v0.1.11/christmas-tree-studio.gif) |
 
 [Download the full demo GIF](https://github.com/vivibbits/bbits-companions-audit/releases/download/v0.1.11/BBits-Companions-Desktop-Demo.gif) · [Watch the original gameplay clip with sound](https://youtu.be/ZW3qXFBP17c)
 
