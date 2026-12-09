@@ -3,13 +3,17 @@
 
 Meet Little Vivi, a tiny 3D cat companion who keeps you company while you work. Give her a cozy place to nap, put out a toy, or start a focus timer together.
 
-### See Little Vivi in action
+### See BBits Companions in action
 
-![Little Vivi in a Santa hat sitting in her pet bed](media/little-vivi-gameplay.png)
+[![Bloom Music unfolds and takes off above the desktop companions](media/v0.1.11/boombox-takes-off.gif)](https://github.com/vivibbits/bbits-companions-audit/releases/download/v0.1.11/BBits-Companions-Desktop-Demo.gif)
 
-![Animated gameplay from BBits Companions v0.1.7](https://github.com/user-attachments/assets/a3ed2fff-3831-4eda-9fb2-6b57180b0451)
+[Download the full demo GIF](https://github.com/vivibbits/bbits-companions-audit/releases/download/v0.1.11/BBits-Companions-Desktop-Demo.gif) · [Watch the original gameplay clip with sound](https://youtu.be/ZW3qXFBP17c)
 
-[Watch the original on YouTube with sound](https://youtu.be/ZW3qXFBP17c) · [Download the original sample clip (MP4)](media/BBits-Companions-Gameplay.mp4)
+### Desktop gallery
+
+[![Ten BBits Companions views: pets, toys, holiday decorations, the Boombox, a window perch, and the inventory](media/v0.1.11/desktop-gallery.jpg)](https://github.com/vivibbits/bbits-companions-audit/releases/tag/v0.1.11)
+
+[Get the individual screenshots and GIFs under Assets](https://github.com/vivibbits/bbits-companions-audit/releases/expanded_assets/v0.1.11)
 
 **New here?** [Open the illustrated Windows guide](guide/README.md) to add pets, import a custom pet, decorate your desktop, and use the focus timer.
 
