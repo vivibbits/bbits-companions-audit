@@ -1,13 +1,20 @@
 html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; }
-.public-tools { box-sizing: border-box; position: fixed; z-index: 201000; display: grid; align-content: start; gap: .6rem; width: min(220px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-sheet-radius); background: var(--sk-sheet-solid); color: var(--sk-ink); font-family: var(--sk-font-body); font-size: .85rem; pointer-events: auto; }
+.public-tools { box-sizing: border-box; position: fixed; z-index: 201000; display: grid; align-content: start; gap: .6rem; width: min(220px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 12px; border: 1px solid var(--sk-line); border-radius: var(--sk-sheet-radius); background: var(--public-tool-fill, #fff6e8); color: var(--sk-ink); font-family: var(--sk-font-body); font-size: .85rem; pointer-events: auto; }
+/* The public overlay does not load the full game's sheet materials. Keep content legible over any wallpaper. */
+html[data-skin="cozy-paper"] { --public-tool-fill: #f9e6ca; }
+html[data-skin="field-protocol"] { --public-tool-fill: #1d2127; }
+html[data-skin="starlight-voyage"] { --public-tool-fill: #152137; }
+html[data-skin] .public-tools { background-color: var(--public-tool-fill, #fff6e8) !important; }
 .public-tools label { display: grid; gap: 4px; min-width: 0; }
 .public-tools input, .public-tools select { min-width: 0; max-width: 100%; color: inherit; background: var(--sk-surface-raised); border: 1px solid var(--sk-line); border-radius: 7px; padding: 3px; }
 .public-tools button { border: 1px solid var(--sk-button-line); border-radius: 8px; color: var(--sk-button-ink); background: var(--sk-button-bg); padding: 5px 8px; }
-.creator-tools, .timer-audio { inset-inline-start: 50%; inset-block-start: 25%; translate: -50%; width: min(350px, calc(100vw - 16px)); }
-.creator-tools { max-height: calc(75vh - 8px); }
-.creator-tools header, .timer-audio header { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
-
-.timer-audio { inset-block-start: 8px; }
+.public-tools.public-floating-tool { display: flex; flex-direction: column; gap: 0; padding: 0; overflow: clip; min-height: 0; }
+.public-floating-tool > header { display: flex; flex: none; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--sk-line); }
+.public-floating-tool > header > .public-tool-move { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; border-color: transparent; background: transparent; text-align: left; font-weight: 700; cursor: grab; touch-action: none; user-select: none; }
+.public-floating-tool .public-tool-move:active { cursor: grabbing; }
+.public-tool-grip { opacity: .75; font-size: 1.1em; }
+.public-tool-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.public-tool-scroll > div { display: grid; gap: .6rem; padding: 12px; }
 .public-tools fieldset { display: grid; gap: .6rem; min-width: 0; margin: 0; padding: .5rem; border: 1px solid var(--sk-line); border-radius: 8px; }
 .public-tools fieldset > :where(button, input, select) { width: 100%; }
 .public-tools p { margin: 0; }
@@ -52,3 +59,10 @@ html, body, #root { margin: 0; width: 100%; height: 100%; overflow: hidden; back
     @keyframes companion-boot-slide { to { transform: translateX(150%); } }
     @keyframes companion-boot-help { from { visibility: hidden; } to { visibility: visible; } }
     @media (prefers-reduced-motion: reduce) { .companion-boot-progress::before { animation: none; width: 100%; } }
+/* Cozy Paper uses a layered important border-image rule; preserve the art over an opaque base. */
+@layer skin-top {
+  html[data-skin="cozy-paper"] form.public-tools[data-ui="modal"] {
+    background-color: var(--public-tool-fill) !important;
+    border-radius: 24px !important;
+  }
+}

@@ -1,3 +1,5 @@
+import { PublicToolPanel } from './public-tool-panel';
+import type { MenuAvoidRect } from '../lib/desktop/pet/menuFit';
 import React from 'react';
 import JSZip from 'jszip';
 import { loadCreatorAsset, PACK_LIMIT, readPackFile } from '../companion/src/packs';
@@ -227,7 +229,7 @@ export async function preparePublicAssets(): Promise<void> {
   }
 }
 
-export function PublicLibrary({ close, updates }: { close: () => void; updates: CompanionUpdateState }) {
+export function PublicLibrary({ close, updates, anchor }: { close: () => void; updates: CompanionUpdateState; anchor: MenuAvoidRect }) {
   const [message, setMessage] = React.useState('');
   const [busy, setBusy] = React.useState(false);
   const [exportOpen, setExportOpen] = React.useState(false);
@@ -259,8 +261,7 @@ export function PublicLibrary({ close, updates }: { close: () => void; updates: 
       setBusy(false);
     }
   };
-  return <section className="public-tools creator-tools tauri-interactive" data-ui="modal" role="dialog" aria-label="Creator packs and updates">
-    <header><strong>Creator packs and updates</strong><button type="button" onClick={close}>Close</button></header>
+  return <PublicToolPanel title="Creator packs and updates" anchor={anchor} close={close}>
     <label>Import item <input type="file" accept=".glb,.petitem" disabled={busy} onChange={event => { const file = event.target.files?.[0]; if (file) void install(file, 'item'); }} /></label>
     <label>Import custom pet <input type="file" accept=".glb,.petpack" disabled={busy} onChange={event => { const file = event.target.files?.[0]; if (file) void install(file, 'pet'); }} /></label>
     <label>Import item collection <input type="file" accept=".lqpack" disabled={busy} onChange={event => {
@@ -282,5 +283,5 @@ export function PublicLibrary({ close, updates }: { close: () => void; updates: 
       </button>
       <button id="check-updates" type="button" disabled={updates.busy} onClick={() => void updates.check(true)}>Check for updates</button>
     </section> : null}
-  </section>;
+  </PublicToolPanel>;
 }

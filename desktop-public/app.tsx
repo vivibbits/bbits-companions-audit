@@ -130,6 +130,11 @@ function Desktop() {
   }, [callPet, completedAt, timer]);
   const x = Math.max(SIZE / 2, Math.min(viewport.w - SIZE / 2, viewport.w * position.x));
   const y = Math.max(SIZE / 2, Math.min(viewport.h - SIZE / 2, viewport.h * position.y));
+  const toolAnchor = { left: x - SIZE / 2, top: y - SIZE / 2, right: x + SIZE / 2, bottom: y + SIZE / 2 };
+  const closeTool = (set: (open: boolean) => void) => {
+    set(false);
+    requestAnimationFrame(() => orbStage.current?.querySelector<HTMLElement>('.deskorb-dial')?.focus({ preventScroll: true }));
+  };
   const remaining = remainingSeconds(current, now);
   const menuAbove = y >= viewport.h / 2;
   const menuSpace = (menuAbove ? y : viewport.h - y) - SIZE / 2 - 8;
@@ -222,8 +227,8 @@ function Desktop() {
       onOrbMenuVisibility={setCompanionMenuOpen}
       onOpenCreatorPacks={() => setLibrary(true)}
       onOpenTimerOptions={() => { setMinutes(timer.minutes); setOpen(true); }} />
-    {audio && <AudioControls close={() => setAudio(false)} callPet={running ? undefined : callPet} />}
-    {library && <PublicLibrary close={() => setLibrary(false)} updates={updates} />}
+    {audio && <AudioControls anchor={toolAnchor} close={() => closeTool(setAudio)} callPet={running ? undefined : callPet} />}
+    {library && <PublicLibrary anchor={toolAnchor} close={() => closeTool(setLibrary)} updates={updates} />}
   </>;
 }
 

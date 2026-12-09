@@ -1,3 +1,5 @@
+import { PublicToolPanel } from './public-tool-panel';
+import type { MenuAvoidRect } from '../lib/desktop/pet/menuFit';
 import React from 'react';
 import {
   DESKTOP_AUDIO_SOUND_OPTIONS,
@@ -70,7 +72,7 @@ export async function notifyTimer(
   await playSessionEndSound();
 }
 
-export function AudioControls({ close, callPet }: { close: () => void; callPet?: (id: string) => void }) {
+export function AudioControls({ close, callPet, anchor }: { close: () => void; callPet?: (id: string) => void; anchor: MenuAvoidRect }) {
   const [choice, setChoice] = React.useState(readTimerAudio);
   const [audio, setAudio] = React.useState(readDesktopAudioSettings);
   const [player, setPlayer] = React.useState(getDesktopAudioState);
@@ -103,8 +105,7 @@ export function AudioControls({ close, callPet }: { close: () => void; callPet?:
   }
 
   const selectedTrackPlaying = player.musicPlaying && player.musicCurrentTrackId === trackId;
-  return <section className="public-tools timer-audio tauri-interactive" data-ui="modal" role="dialog" aria-label="Timer sound and music" onKeyDown={event => { if (event.key === 'Escape') close(); }}>
-    <header><strong>Timer sound and music</strong><button type="button" onClick={close}>Close</button></header>
+  return <PublicToolPanel title="Timer sound and music" anchor={anchor} close={close}>
     <label>When the timer ends
       <select value={choice.mode} onChange={event => select({ mode: event.target.value as Mode })}>
         <option value="alarm">Play an alarm</option>
@@ -166,5 +167,5 @@ export function AudioControls({ close, callPet }: { close: () => void; callPet?:
       </> : choice.mode === 'music' && <p>Add a track to play music when the timer ends. Until then, the alarm plays.</p>}
     </fieldset>
     {message && <p role="status">{message}</p>}
-  </section>;
+  </PublicToolPanel>;
 }
