@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { WorkAreaRect } from '../../lib/desktop/pet/perch';
-import { getAvailablePetItems, isCustomizableWearId, type PetItem, type WearSlot } from '../../lib/desktop/pet/petItems';
+import { getAvailablePetItems, canWearPetItem, isCustomizableWearId, type PetItem, type WearSlot } from '../../lib/desktop/pet/petItems';
 import { getAvailablePetKinds, getCreatorPet, getPetKind, type PetKind } from '../../lib/desktop/pet/petKinds';
 import { creatorAnimationAliases, fitCreatorPetModel } from '../../lib/desktop/pet/creatorPetModel';
 import { createWearableAttachments } from '../../lib/desktop/pet/petWearables';
@@ -106,12 +106,11 @@ export function DeskPetWorkshopWindow({
   onUpdateWearStyle,
   onClose,
 }: DeskPetWorkshopWindowProps) {
-  const wearItems = React.useMemo(
-    () => getAvailablePetItems().filter((item) => item.group === 'wear'),
-    [],
-  );
-
   const [selectedKind, setSelectedKind] = React.useState<PetKind>(initialKind);
+  const wearItems = React.useMemo(
+    () => getAvailablePetItems().filter((item) => item.group === 'wear' && canWearPetItem(selectedKind, item.id)),
+    [selectedKind],
+  );
   const [selectedItemId, setSelectedItemId] = React.useState<string>(() => {
     if (initialItemId && wearItems.some((item) => item.id === initialItemId)) return initialItemId;
     return wearItems[0]?.id ?? 'workshop-santa_hat';

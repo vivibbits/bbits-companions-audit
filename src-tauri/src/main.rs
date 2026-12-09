@@ -1,6 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod agent_task_desk;
 mod desktop_pet;
 
 use serde::Deserialize;
@@ -150,9 +149,6 @@ fn main() {
         .manage(HitAreas::default())
         .manage(desktop_pet::DesktopPetState::default())
         .invoke_handler(tauri::generate_handler![
-            agent_task_desk::agent_task_desk_status,
-            agent_task_desk::agent_task_desk_set_enabled,
-            agent_task_desk::agent_task_desk_open,
             set_hit_areas,
             get_monitor_work_areas,
             desktop_pet::desktop_pet_enable,

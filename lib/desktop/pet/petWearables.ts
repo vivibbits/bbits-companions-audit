@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { canWearPetItem } from './petItems';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { baseItemId, getPetItem, type WearSlot } from './petItems';
@@ -6,7 +7,15 @@ import type { PetKind } from './petKinds';
 import { clampWearArtOffset, clampWearArtScale, type WearArtId, type WearStyle } from './settings';
 import { loadWearTexture } from './wearTexture';
 
-export interface WearFit { bone: string; position: [number, number, number]; quaternion: [number, number, number, number]; scale: number }
+type UnityWearFinish = { dye: number; pattern: number };
+export interface WearFit {
+  bone: string;
+  position: [number, number, number];
+  quaternion: [number, number, number, number];
+  scale: number;
+  unityFinish?: UnityWearFinish;
+  boneUnitsPerActorUnit?: number;
+}
 /** Conservative bone-local defaults until I3 supplies measured per-kind fits. No camera/hitbox changes. */
 export const DEFAULT_WEAR_FITS: Record<WearSlot, WearFit> = {
   head: { bone: 'head', position: [0, .38, 0], quaternion: [0, 0, 0, 1], scale: .75 },
@@ -305,7 +314,34 @@ const DEFAULT_BASE_BY_ITEM: Record<string, { color: string; accent: string }> = 
 const HAT_PRIMARY_MESHES = new Set(['SantaHat_Body', 'OrangeHat_Body', 'PartyHat_Cone', 'Beanie_Body']);
 const HAT_ACCENT_MESHES = new Set(['SantaHat_Brim', 'SantaHat_Trim', 'OrangeHat_Band', 'OrangeHat_Trim', 'PartyHat_Brim', 'PartyHat_Trim', 'Beanie_Cuff', 'SPRING_PomPom']);
 
-function applyWearStyle(itemId: string, root: THREE.Object3D, style?: WearStyle, image?: HTMLImageElement): void {
+// Same neutral textile patterns and dye colors as ValleyClosetFinish in Unity.
+const UNITY_DYES = ['#ffffff', '#de7188', '#63a88a', '#669fd2', '#a684d1', '#dca74f'];
+const UNITY_CLOTH = {
+  'vivi-pet-clover-neckerchief': 'Scarf_ClothMat',
+  'workshop-santa_hat': 'SantaHat_BodyMat',
+  'workshop-orange_hat': 'OrangeHat_BodyMat',
+} as Record<string, string>;
+
+function makeUnityWearPattern(pattern: number): THREE.DataTexture {
+  const pixels = new Uint8Array(64 * 64 * 4);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const row = y % 16, col = x % 16, stripe = row < 4;
+    const value = pattern === 1 ? (stripe ? 130 : row === 6 ? 210 : 255)
+      : pattern === 2 ? (stripe && col < 4 ? 96 : stripe || col < 4 ? 172 : 255)
+      : ((row - 8) ** 2 + (col - 8) ** 2 <= 9 ? 125 : 255);
+    pixels.set([value,value,value,255], 4 * (y * 64 + x));
+  }
+  const texture = new THREE.DataTexture(pixels, 64, 64);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function applyWearStyle(itemId: string, root: THREE.Object3D, style?: WearStyle, image?: HTMLImageElement, unityFinish?: UnityWearFinish): void {
   const key = baseItemId(itemId);
   const defaults = DEFAULT_BASE_BY_ITEM[key];
   if (!defaults) return;
@@ -322,6 +358,7 @@ function applyWearStyle(itemId: string, root: THREE.Object3D, style?: WearStyle,
   const baseColor = style?.color ?? defaults.color;
   const accentColor = style?.accentColor ?? defaults.accent;
   const art: WearArtId = style?.art ?? 'default';
+  const visited = new Set<THREE.Material>();
 
   root.traverse((node) => {
     const mesh = node as THREE.Mesh;
@@ -329,7 +366,8 @@ function applyWearStyle(itemId: string, root: THREE.Object3D, style?: WearStyle,
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const mat of mats) {
       const std = mat as THREE.MeshStandardMaterial;
-      if (!std.isMeshStandardMaterial) continue;
+      if (!std.isMeshStandardMaterial || visited.has(std)) continue;
+      visited.add(std);
       const orig = (std.userData.wearOriginal ??= {
         colorHex: std.color.getHex(),
         map: std.map ?? null,
@@ -344,6 +382,10 @@ function applyWearStyle(itemId: string, root: THREE.Object3D, style?: WearStyle,
       if (!hasCustom) {
         std.color.setHex(orig.colorHex);
         std.map = orig.map;
+        if (unityFinish && UNITY_CLOTH[key] && std.name.startsWith(UNITY_CLOTH[key])) {
+          if (unityFinish.dye > 0 && UNITY_DYES[unityFinish.dye]) std.color.set(UNITY_DYES[unityFinish.dye]);
+          if ([1,2,3].includes(unityFinish.pattern)) std.map = std.userData.wearCustomMap = makeUnityWearPattern(unityFinish.pattern);
+        }
         std.needsUpdate = true;
         continue;
       }
@@ -463,7 +505,7 @@ export function setWearFitOverride(kind: string, itemId: string, fit: WearFit | 
       bone: fit.bone,
       position: fit.position.map((n) => Number(n.toFixed(10))) as [number, number, number],
       quaternion: fit.quaternion.map((n) => Number(n.toFixed(10))) as [number, number, number, number],
-      scale: Number(fit.scale.toFixed(4)),
+      scale: Number(fit.scale.toFixed(8)),
     };
   } else if (next[scope]) {
     delete next[scope][itemId];
@@ -538,7 +580,10 @@ export async function exportMergedWearFitJson(pet?: { kind: PetKind; id: string 
 function loadWearScene(id: string): Promise<THREE.Group> {
   let pending = scenes.get(id);
   if (!pending) {
-    pending = new GLTFLoader().loadAsync(getPetItem(id)!.glb).then((gltf) => gltf.scene);
+    pending = new GLTFLoader().loadAsync(getPetItem(id)!.glb).then((gltf) => gltf.scene).catch((error) => {
+      scenes.delete(id);
+      throw error;
+    });
     scenes.set(id, pending);
   }
   return pending;
@@ -589,26 +634,26 @@ export function createWearableAttachments(kind: PetKind, getRoot: () => THREE.Ob
   let latestStyles: Partial<Record<WearSlot, WearStyle>> = {};
   let cachedBaseFits: Record<string, Record<string, WearFit>> = {};
 
-  function resolveFit(id: string): WearFit {
-    const item = getPetItem(id);
-    const slot = (item?.behaviour as WearSlot) ?? 'head';
-    const fallback = DEFAULT_WEAR_FITS[slot] ?? DEFAULT_WEAR_FITS.head;
-    const override = getWearFitOverride(kind, id, petId);
-    if (override) return override;
+  function resolveMount(id: string, petRoot: THREE.Object3D) {
+    const slot = (getPetItem(id)?.behaviour as WearSlot) ?? 'head';
+    const slotDefault = DEFAULT_WEAR_FITS[slot] ?? DEFAULT_WEAR_FITS.head;
     const supplied = cachedBaseFits[kind]?.[id];
-    return isValidWearFit(supplied) ? supplied : fallback;
+    // Ignore stale overrides pointing at a joint that does not exist on this rig.
+    // A bad fit from a previous build should not make an equipped item disappear.
+    for (const fit of [getWearFitOverride(kind, id, petId), supplied, slotDefault]) {
+      if (!isValidWearFit(fit)) continue;
+      const bone = petRoot.getObjectByName(fit.bone);
+      if (bone) return { fit, bone };
+    }
+    return undefined;
   }
 
   function applyFitToAttached(id: string, root: THREE.Object3D) {
     const petRoot = getRoot();
-    if (!petRoot) return;
-    const fit = resolveFit(id);
-    const slot = (getPetItem(id)?.behaviour as WearSlot) ?? 'head';
-    const fallback = DEFAULT_WEAR_FITS[slot] ?? DEFAULT_WEAR_FITS.head;
-    const bone = petRoot.getObjectByName(fit.bone) ?? petRoot.getObjectByName(fallback.bone);
-    if (bone && root.parent !== bone) {
-      bone.add(root);
-    }
+    const mount = petRoot && resolveMount(id, petRoot);
+    if (!mount) return;
+    const {fit, bone} = mount;
+    if (root.parent !== bone) bone.add(root);
     root.position.fromArray(fit.position);
     root.quaternion.fromArray(fit.quaternion).normalize();
     root.scale.setScalar(fit.scale);
@@ -622,7 +667,7 @@ export function createWearableAttachments(kind: PetKind, getRoot: () => THREE.Ob
 
   async function set(ids: readonly string[], wearStyles?: Partial<Record<WearSlot, WearStyle>>) {
     latestStyles = wearStyles ?? {};
-    wanted = Array.from(new Map(ids.map((id) => [getPetItem(id)?.behaviour, id])).values()).filter((id) => getPetItem(id)?.group === 'wear');
+    wanted = Array.from(new Map(ids.map((id) => [getPetItem(id)?.behaviour, id])).values()).filter((id) => getPetItem(id)?.group === 'wear' && canWearPetItem(kind, id));
     const version = ++generation;
     for (const [id, root] of Array.from(attached)) if (!wanted.includes(id)) { disposeWearable(root); attached.delete(id); changed(); }
     if (disposed || !getRoot()) return;
@@ -639,10 +684,10 @@ export function createWearableAttachments(kind: PetKind, getRoot: () => THREE.Ob
           const [fits, source] = await Promise.all([loadFits(), loadWearScene(id)]);
           if (disposed || generation !== version) return;
           cachedBaseFits = fits;
-          const fallback = DEFAULT_WEAR_FITS[slot] ?? DEFAULT_WEAR_FITS.head;
-          const fit = resolveFit(id);
-          const bone = getRoot()?.getObjectByName(fit.bone) ?? getRoot()?.getObjectByName(fallback.bone);
-          if (!bone) return;
+          const petRoot = getRoot();
+          const mount = petRoot && resolveMount(id, petRoot);
+          if (!mount) return;
+          const {fit, bone} = mount;
           model = cloneOwned(source);
           model.position.fromArray(fit.position);
           model.quaternion.fromArray(fit.quaternion).normalize();
@@ -650,7 +695,7 @@ export function createWearableAttachments(kind: PetKind, getRoot: () => THREE.Ob
           bone.add(model);
           attached.set(id, model);
         }
-        applyWearStyle(id, model, style, image);
+        applyWearStyle(id, model, style, image, cachedBaseFits[kind]?.[id]?.unityFinish);
         changed();
       } catch { /* Missing GLBs never prevent the pet from rendering. */ }
     }));

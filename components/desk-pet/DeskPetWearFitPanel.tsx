@@ -18,13 +18,13 @@ const ROTATION_ORDER = 'YXZ';
 // The scarf GLB's origin is below its collar opening.
 const SCARF_PIVOT = new THREE.Vector3(0, 0.37, 0.055);
 
-type WearFitPanelProps = { kind: PetKind; petId?: string; petLabel: string; item: PetItem; onOpenStudio?: () => void };
+type WearFitPanelProps = { kind: PetKind; petId?: string; petLabel: string; item: PetItem; revealOnOpen?: boolean; onOpenStudio?: () => void };
 
 export function DeskPetWearFitPanel(props: WearFitPanelProps) {
   return <WearFitEditor key={JSON.stringify([props.kind, props.petId, props.item.id])} {...props} />;
 }
 
-function WearFitEditor({ kind, petId, petLabel, item, onOpenStudio }: WearFitPanelProps) {
+function WearFitEditor({ kind, petId, petLabel, item, revealOnOpen, onOpenStudio }: WearFitPanelProps) {
   const [defaultFit, setDefaultFit] = React.useState<WearFit>();
   const [copiedLabel, setCopiedLabel] = React.useState<string | null>(null);
   const override = React.useSyncExternalStore(
@@ -41,9 +41,15 @@ function WearFitEditor({ kind, petId, petLabel, item, onOpenStudio }: WearFitPan
     return () => { alive = false; };
   }, [kind, item.id]);
 
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (revealOnOpen && defaultFit) panelRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [revealOnOpen, defaultFit]);
+
   if (!defaultFit) return <p role="status" className="p-2 text-[var(--sk-ink-soft)]">Loading default fit…</p>;
 
   const fit = override ?? defaultFit;
+  const bones = Array.from(new Set<string>([defaultFit.bone, fit.bone, ...BONES.filter(b => b.toLowerCase() !== defaultFit.bone.toLowerCase())]));
   const baseRotation = new THREE.Quaternion().fromArray(defaultFit.quaternion).normalize();
   const rotation = new THREE.Quaternion().fromArray(fit.quaternion).normalize();
   const relative = new THREE.Euler().setFromQuaternion(
@@ -55,6 +61,11 @@ function WearFitEditor({ kind, petId, petLabel, item, onOpenStudio }: WearFitPan
   // into the stored transform for renderers and exported fits.
   const position = new THREE.Vector3().fromArray(fit.position)
     .addScaledVector(pivotOffset(rotation).sub(pivotOffset(baseRotation)), fit.scale);
+  const calibrated = defaultFit.boneUnitsPerActorUnit;
+  const unit = calibrated && Number.isFinite(calibrated) && calibrated > 0 ? calibrated : 1;
+  const origin = calibrated ? new THREE.Vector3().fromArray(defaultFit.position) : new THREE.Vector3();
+  const sizeBasis = calibrated ? defaultFit.scale : 1;
+  const displayPosition = position.clone().sub(origin).divideScalar(unit);
   const commit = (next: WearFit) => setWearFitOverride(kind, item.id, next, petId);
   const hasCustomFit = Boolean(override && JSON.stringify(override) !== JSON.stringify(defaultFit));
   const applyTransform = (nextPosition: THREE.Vector3, nextRotation: THREE.Quaternion, scale: number) => commit({
@@ -74,6 +85,8 @@ function WearFitEditor({ kind, petId, petLabel, item, onOpenStudio }: WearFitPan
 
   return (
     <div
+      ref={panelRef}
+      style={revealOnOpen ? { scrollMarginTop: 74 } : undefined}
       data-wear-fit-panel={item.id}
       className="mx-1.5 mb-1.5 space-y-1.5 rounded-lg border border-[var(--sk-border)] bg-[var(--sk-surface-raised)]/75 p-2 text-[10px]"
     >
@@ -109,7 +122,7 @@ function WearFitEditor({ kind, petId, petLabel, item, onOpenStudio }: WearFitPan
           value={fit.bone}
           onChange={(e) => commit({ ...fit, bone: e.target.value })}
         >
-          {BONES.map((b) => <option key={b} value={b}>{b}</option>)}
+          {bones.map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
       </label>
 
@@ -122,7 +135,7 @@ function WearFitEditor({ kind, petId, petLabel, item, onOpenStudio }: WearFitPan
         <label key={label} className="block space-y-0.5">
           <div className="flex justify-between text-[var(--sk-ink-soft)]">
             <span>{label}</span>
-            <span className="font-mono tabular-nums text-[var(--sk-ink)]">{position.getComponent(axis).toFixed(3)}</span>
+            <span className="font-mono tabular-nums text-[var(--sk-ink)]">{displayPosition.getComponent(axis).toFixed(3)}</span>
           </div>
           <input
             type="range"
@@ -130,10 +143,10 @@ function WearFitEditor({ kind, petId, petLabel, item, onOpenStudio }: WearFitPan
             min={min}
             max={max}
             step={step}
-            value={position.getComponent(axis)}
+            value={displayPosition.getComponent(axis)}
             className="w-full cursor-pointer accent-[var(--sk-accent)]"
             onChange={(e) => applyTransform(
-              position.clone().setComponent(axis, Number(e.target.value)), rotation, fit.scale,
+              position.clone().setComponent(axis, origin.getComponent(axis) + Number(e.target.value) * unit), rotation, fit.scale,
             )}
           />
         </label>
@@ -180,7 +193,7 @@ function WearFitEditor({ kind, petId, petLabel, item, onOpenStudio }: WearFitPan
       <label className="block space-y-0.5">
         <div className="flex justify-between text-[var(--sk-ink-soft)]">
           <span>Scale</span>
-          <span className="font-mono tabular-nums text-[var(--sk-ink)]">{fit.scale.toFixed(2)}×</span>
+          <span className="font-mono tabular-nums text-[var(--sk-ink)]">{calibrated ? Math.round(fit.scale / sizeBasis * 100) + '% of default' : fit.scale.toFixed(2) + 'x'}</span>
         </div>
         <input
           type="range"
@@ -188,9 +201,9 @@ function WearFitEditor({ kind, petId, petLabel, item, onOpenStudio }: WearFitPan
           min={0.2}
           max={2.0}
           step={0.02}
-          value={fit.scale}
+          value={fit.scale / sizeBasis}
           className="w-full cursor-pointer accent-[var(--sk-accent)]"
-          onChange={(e) => applyTransform(position, rotation, Number(e.target.value))}
+          onChange={(e) => applyTransform(position, rotation, Number(e.target.value) * sizeBasis)}
         />
       </label>
 

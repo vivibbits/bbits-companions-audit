@@ -282,13 +282,7 @@ html[data-skin="cozy-paper"] {
     border-image-source: url("/assets/skins/cozy/s5-chrome/input-cream-focus.svg") !important;
   }
 
-  /* ---- the bottom-right flowers (93.5 x 60.5 px at k = 0.25) ---------------------
-     The bottom pad is small, so text must keep out of the flower corner by
-     itself: the pet menu's closing hint wraps short of it, and scrolled
-     modal content can scroll clear of it at the end. */
-  html[data-skin="cozy-paper"] [data-deskpet-menu] > p:last-child {
-    padding-right: calc(93.5px - 26px) !important;
-  }
+  /* Regular modals retain the decorative frame. Their scroll content clears it. */
   html[data-skin="cozy-paper"] [data-ui="modal"] .overflow-y-auto {
     padding-bottom: calc(60.5px + 8px) !important;
   }
@@ -313,6 +307,13 @@ html[data-skin="cozy-paper"] {
   }
 
   /* ---- desk pet menu ------------------------------------------------------------- */
+  html[data-skin="cozy-paper"] [data-deskpet-menu] {
+    /* Interactive menus bring navigation and actions to their lower corners.
+       Use the same paper frame without the decorative bottom-right flower. */
+    --cz-src: url("/assets/skins/cozy/derived/dialog-card-control-clear.svg");
+    /* Keep this header close to the paper rim; leave regular modal padding alone. */
+    --cz-modal-pad: 12px 22px 14px 22px;
+  }
   html[data-skin="cozy-paper"] [data-deskpet-menu] [role^="menuitem"] {
     min-height: 40px !important;
     border-radius: 12px !important;
@@ -340,6 +341,7 @@ html[data-skin="cozy-paper"] {
     height: 28px;
     background: var(--cz-icon, none) center / contain no-repeat;
   }
+  html[data-skin="cozy-paper"] [data-ui="pet-nav"][data-menu-art]::before { display: none; }
   html[data-skin="cozy-paper"] [data-ui="pet-nav"] > :last-child {
     margin-left: auto;
   }

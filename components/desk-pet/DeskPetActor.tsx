@@ -3,6 +3,9 @@ import type { DeskPetDebugSnapshot } from './DeskPetLayer';
 import { createInitialPetState, petSeed, getCatDimensions, type PetBrainState, type PetBrainOutput, type PetPointerInput, type PetFxEvent } from '../../lib/desktop/pet/petBrain';
 import { createPetRenderer, PET_CANVAS_ANCHOR, PET_CANVAS_H, PET_CANVAS_W, type PetRendererHandle } from '../../lib/desktop/pet/petRenderer';
 import type { DeskPetEntry } from '../../lib/desktop/pet/settings';
+import { flatFloorContactOffset } from '../../lib/desktop/pet/floorContact';
+import type { WorkAreaRect } from '../../lib/desktop/pet/perch';
+import { bodyHitProps, petBodyHitShape, updateBodyHitShape } from '../../lib/desktop/pet/bodyHitProfiles';
 
 export interface PetActor {
   state: PetBrainState;
@@ -16,12 +19,13 @@ export interface PetActor {
   down: { x: number; y: number } | null;
   longPress: number | null;
   pushFx: (events: readonly PetFxEvent[]) => void;
+  groundPaintOffset: number;
 }
 
 export function createPetActor(id: string, first: boolean, position?: { x: number; y: number }): PetActor {
   return {
     state: createInitialPetState({ ...position, seed: first ? undefined : petSeed(id) }), output: null, debug: null,
-    renderer: null, stage: null, canvas: null, hitbox: null, pending: [], down: null, longPress: null, pushFx: () => { }
+    renderer: null, stage: null, canvas: null, hitbox: null, pending: [], down: null, longPress: null, pushFx: () => { }, groundPaintOffset: 0
   };
 }
 
@@ -29,12 +33,15 @@ export function actorZ(actor: PetActor): number {
   return actor.state.mode === 'held' ? 100000 : 1000 + Math.round(actor.state.y) * 4;
 }
 
-export function paintPetActor(actor: PetActor, output: PetBrainOutput, scale: number) {
+export function paintPetActor(actor: PetActor, output: PetBrainOutput, scale: number, kind: DeskPetEntry['kind'],
+  areas: readonly WorkAreaRect[] = []) {
+  const groundOffset = flatFloorContactOffset(actor.state, output, areas, scale, kind);
+  actor.groundPaintOffset = groundOffset;
   const w = Math.round(PET_CANVAS_W * scale);
   const h = Math.round(PET_CANVAS_H * scale);
   const z = actorZ(actor);
   if (actor.stage) {
-    actor.stage.style.transform = `translate3d(${Math.round(output.x - PET_CANVAS_ANCHOR.x * scale)}px, ${Math.round(output.y - PET_CANVAS_ANCHOR.y * scale)}px, 0)`;
+    actor.stage.style.transform = `translate3d(${Math.round(output.x - PET_CANVAS_ANCHOR.x * scale)}px, ${Math.round(output.y - PET_CANVAS_ANCHOR.y * scale + groundOffset)}px, 0)`;
     actor.stage.style.width = `${w}px`;
     actor.stage.style.height = `${h}px`;
     actor.stage.style.zIndex = `${z}`;
@@ -46,12 +53,18 @@ export function paintPetActor(actor: PetActor, output: PetBrainOutput, scale: nu
   }
   if (actor.hitbox) {
     const r = output.interactiveRect;
-    actor.hitbox.style.transform = `translate3d(${r.x}px, ${r.y}px, 0)`;
-    actor.hitbox.style.width = `${r.w}px`;
-    actor.hitbox.style.height = `${r.h}px`;
-    actor.hitbox.style.zIndex = `${z + 1}`;
+    const shape = petBodyHitShape(kind, output.clip, output.seated);
+    updateBodyHitShape(actor.hitbox, shape);
+    const shell = actor.hitbox.parentElement;
+    if (shell) {
+      shell.style.transform = `translate3d(${r.x}px, ${r.y + groundOffset}px, 0)`;
+      shell.style.width = `${r.w}px`;
+      shell.style.height = `${r.h}px`;
+      shell.style.zIndex = `${z + 1}`;
+      shell.style.display = output.hidden ? 'none' : '';
+
+    }
     actor.hitbox.style.cursor = actor.state.mode === 'held' ? 'grabbing' : 'grab';
-    actor.hitbox.style.display = output.hidden ? 'none' : '';
   }
 }
 
@@ -105,9 +118,9 @@ const FxSprite: React.FC<{ kind: PetFxEvent['kind']; x: number; y: number; dx: n
 
 
 /** Each actor owns its GPU lifecycle and pointer queue; only the parent schedules frames. */
-export function DeskPetActor({ actor, entry, label, scale, brightness, fitPetId, frame = false, carryingMail = false, hidden, onMenu, onInteract }: {
+export function DeskPetActor({ actor, entry, label, scale, brightness, fitPetId, frame = false, carryingMail = false, workSignal, hidden, onMenu, onInteract, onSelectForOrder }: {
   actor: PetActor; entry: DeskPetEntry; label: string; scale: number; brightness: number;
-  fitPetId?: string; frame?: boolean; carryingMail?: boolean; hidden: boolean; onInteract: () => void; onMenu: (id: string, x: number, y: number) => void;
+  fitPetId?: string; frame?: boolean; carryingMail?: boolean; workSignal?: React.ReactNode; onSelectForOrder?: () => void; hidden: boolean; onInteract: () => void | boolean; onMenu: (id: string, x: number, y: number) => void;
 }) {
   const [fxItems, setFxItems] = React.useState<FloatingFx[]>([]);
   const fxId = React.useRef(0);
@@ -155,13 +168,15 @@ export function DeskPetActor({ actor, entry, label, scale, brightness, fitPetId,
   React.useEffect(() => {
     void actor.renderer?.setWearables?.(wearKey ? wearKey.split(',') : [], entry.wearStyles);
   }, [actor, entry.kind, fitPetId, wearKey, wearStylesKey]);
+  const suppressedTouchMenu = React.useRef(false);
+  const selectionTap = React.useRef<{ pointerId: number; startedAt: number; moved: boolean } | null>(null);
   const clearLongPress = () => {
     if (actor.longPress !== null) window.clearTimeout(actor.longPress);
     actor.longPress = null;
   };
   React.useEffect(() => () => { if (actor.longPress !== null) window.clearTimeout(actor.longPress); }, [actor]);
   const enqueue = (phase: PetPointerInput['phase'], event: React.PointerEvent<HTMLDivElement>) => {
-    actor.pending.push({ phase, x: event.clientX, y: event.clientY, time: actor.state.time + (phase === 'down' ? .001 : phase === 'move' ? .002 : .003) });
+    actor.pending.push({ phase, x: event.clientX, y: event.clientY - actor.groundPaintOffset, time: actor.state.time + (phase === 'down' ? .001 : phase === 'move' ? .002 : .003) });
   };
   const dims = getCatDimensions(scale, entry.kind);
   const w = Math.round(PET_CANVAS_W * scale);
@@ -176,39 +191,65 @@ export function DeskPetActor({ actor, entry, label, scale, brightness, fitPetId,
         <path d="M4 5l14 12L32 5M4 22l9-8m19 8-9-8" fill="none" stroke="#b17967" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"/>
         <circle cx="18" cy="16" r="2.9" fill="#cb6179"/>
       </svg>}
+      {!hidden && workSignal}
       <div className="pet-load-status" aria-live="polite">
         <span className="pet-is-loading">Loading {label}…</span>
         <span className="pet-load-failed">Couldn’t load {label}</span>
       </div>
     </div>
-    {!hidden ? <div ref={(el) => { actor.hitbox = el; }} role="button" tabIndex={-1}
-      aria-label={`${label} desktop companion`} data-pet-id={entry.id} data-deskpet-hitbox="true"
-      className="deskorb-interactive tauri-interactive pointer-events-auto absolute left-0 top-0 touch-none select-none"
-      style={{ width: dims.hitW, height: dims.hitH, cursor: 'grab' }}
+    {!hidden ? <div data-pet-options-shell="" className="pointer-events-none absolute left-0 top-0"
+      style={{ width: dims.hitW, height: dims.hitH }}>
+    <div ref={(el) => { actor.hitbox = el; }} role="button" tabIndex={0}
+      aria-label={`${label} desktop companion`} aria-haspopup="menu" data-pet-id={entry.id} data-deskpet-hitbox="true"
+      className="deskorb-interactive tauri-interactive pointer-events-auto absolute inset-0 touch-none select-none"
+      {...bodyHitProps(petBodyHitShape(entry.kind), { cursor: 'grab' })}
+      onKeyDown={(event) => {
+        if (event.repeat || event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault(); event.stopPropagation();
+        const rect = event.currentTarget.getBoundingClientRect();
+        onMenu(entry.id, rect.left + rect.width / 2, rect.top + rect.height / 2);
+      }}
       onPointerDown={(event) => {
-        if (event.button === 2) return;
+        if (event.button !== 0) return;
         event.stopPropagation();
-        onInteract();
+        const wasDismissingMenu = onInteract() === true;
+        selectionTap.current = onSelectForOrder && !wasDismissingMenu
+          ? { pointerId: event.pointerId, startedAt: event.timeStamp, moved: false } : null;
+        suppressedTouchMenu.current = event.pointerType === 'touch' && wasDismissingMenu;
         enqueue('down', event);
         actor.down = { x: event.clientX, y: event.clientY };
-        if (event.pointerType === 'touch') {
+        if (event.pointerType === 'touch' && !wasDismissingMenu) {
           clearLongPress(); const { clientX, clientY } = event;
           actor.longPress = window.setTimeout(() => onMenu(entry.id, clientX, clientY), 550);
         }
         try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* synthetic events */ }
       }}
       onPointerMove={(event) => {
-        if (actor.down && Math.hypot(event.clientX - actor.down.x, event.clientY - actor.down.y) > 10) clearLongPress();
+        if (actor.down && Math.hypot(event.clientX - actor.down.x, event.clientY - actor.down.y) > 6) {
+          if (selectionTap.current) selectionTap.current.moved = true;
+          if (Math.hypot(event.clientX - actor.down.x, event.clientY - actor.down.y) > 10) clearLongPress();
+        }
         if ((event.buttons & 1) === 0 && !actor.down) return;
         enqueue('move', event);
       }}
       onPointerUp={(event) => {
+        const tap = selectionTap.current;
+        selectionTap.current = null;
+        if (tap && tap.pointerId === event.pointerId && !tap.moved && event.timeStamp - tap.startedAt < 330 &&
+          actor.down && Math.hypot(event.clientX - actor.down.x, event.clientY - actor.down.y) <= 6 && actor.state.mode !== 'held') {
+          onSelectForOrder?.();
+        }
         clearLongPress(); actor.down = null; enqueue('up', event);
         try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* synthetic events */ }
       }}
-      onPointerCancel={(event) => { clearLongPress(); actor.down = null; enqueue('up', event); }}
-      onContextMenu={(event) => { event.preventDefault(); event.stopPropagation(); clearLongPress(); onMenu(entry.id, event.clientX, event.clientY); }}
-    /> : null}
+      onPointerCancel={(event) => { selectionTap.current = null; clearLongPress(); actor.down = null; enqueue('up', event); }}
+      onContextMenu={(event) => {
+        event.preventDefault(); event.stopPropagation(); selectionTap.current = null; clearLongPress();
+        if (suppressedTouchMenu.current) { suppressedTouchMenu.current = false; return; }
+        onMenu(entry.id, event.clientX, event.clientY);
+      }}
+    />
+    </div> : null}
     <div style={{ position: 'absolute', inset: 0, zIndex: actorZ(actor) + 2, pointerEvents: 'none' }}>
       {fxItems.map((fx) => <FxSprite key={fx.id} {...fx} />)}
     </div>

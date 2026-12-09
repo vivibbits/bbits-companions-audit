@@ -367,8 +367,9 @@ export async function loadPetItemBundle(
 export async function loadWorkshopFromUrl(
   url: string,
   options: LoadWorkshopOptions = {},
+  signal?: AbortSignal,
 ): Promise<WorkshopLoadedAsset> {
-  const res = await fetch(url);
+  const res = await fetch(url, { signal });
   if (!res.ok) {
     throw new Error(`Failed to fetch workshop item ${url}: ${res.status}`);
   }

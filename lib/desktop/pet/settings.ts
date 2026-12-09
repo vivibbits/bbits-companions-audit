@@ -1,4 +1,4 @@
-import { baseItemId, getItemSurface, getPetItem, isBoomboxPropId, isCustomizableWearId, stackFootprintHalfW, stackSupportRoom, ITEM_PX_PER_UNIT, type WearSlot } from './petItems';
+import { baseItemId, canWearPetItem, getItemSurface, getPetItem, isBoomboxPropId, isCustomizableWearId, stackFootprintHalfW, stackSupportRoom, ITEM_PX_PER_UNIT, type WearSlot } from './petItems';
 import { isValidKeycapSoundProfile, sanitizeHexColor, type KeycapSoundProfileId } from './keycapAudio';
 import React from 'react';
 import { isAvailablePetKind, type PetKind } from './petKinds';
@@ -497,13 +497,13 @@ export function sanitizeProps(raw: unknown): PlacedProp[] {
   }
   return out;
 }
-export function sanitizeWear(raw: unknown): PetWear {
+export function sanitizeWear(raw: unknown, kind?: PetKind): PetWear {
   const out: PetWear = {};
   if (!raw || typeof raw !== 'object') return out;
   for (const slot of WEAR_SLOTS) {
     const id = (raw as PetWear)[slot];
     const item = getPetItem(id);
-    if (item?.group === 'wear' && item.behaviour === slot) out[slot] = id;
+    if (item?.group === 'wear' && item.behaviour === slot && (!kind || canWearPetItem(kind, id))) out[slot] = id;
   }
   return out;
 }
@@ -558,7 +558,7 @@ export function sanitizePets(raw: unknown, legacyKind?: unknown): DeskPetEntry[]
     pets.push({
       id,
       kind,
-      ...(item.wear ? { wear: sanitizeWear(item.wear) } : {}),
+      ...(item.wear ? { wear: sanitizeWear(item.wear, kind) } : {}),
       ...(wearStyles ? { wearStyles } : {}),
       ...optSize(size),
     });

@@ -1,3 +1,4 @@
+import { canWearPetItem } from '../../lib/desktop/pet/petItems';
 import React from 'react';
 import { PET_ITEM_CATALOG, supportsPetItem, type PetItem } from '../../lib/desktop/pet/petItems';
 import { favoritePetItem, unlockPetItem, type PetInventory } from '../../lib/desktop/pet/sharedInventory';
@@ -73,8 +74,9 @@ function ItemThumbnail({ item, sizeClass }: { item: PetItem; sizeClass: string }
   return <img src={src} alt={item.displayName} className={`${sizeClass} object-contain select-none`} draggable={false} />;
 }
 
-export function DeskPetInventoryMenu({ page, inventory, canUse, use, beds, customize }: {
+export function DeskPetInventoryMenu({ page, inventory, targetKind, canUse, use, beds, customize }: {
   page: 'inventory' | 'shop';
+  targetKind?: string;
   inventory: PetInventory;
   canUse: (item: PetItem) => boolean;
   use: (item: PetItem) => void;
@@ -86,8 +88,8 @@ export function DeskPetInventoryMenu({ page, inventory, canUse, use, beds, custo
   const [inspecting, inspect] = React.useState<PetItem | null>(null);
 
   const visibleBase = React.useMemo(
-    () => PET_ITEM_CATALOG.filter((item) => page === 'shop' || item.group === 'place' || inventory[item.id]?.owned === 'true'),
-    [page, inventory],
+    () => PET_ITEM_CATALOG.filter((item) => (!targetKind || canWearPetItem(targetKind, item.id)) && (page === 'shop' || item.group === 'place' || inventory[item.id]?.owned === 'true')),
+    [page, inventory, targetKind],
   );
   const filtered = React.useMemo(
     () => visibleBase.filter((item) => matchesFilter(item, filter, inventory[item.id]?.favorite === 'true')),
@@ -101,7 +103,7 @@ export function DeskPetInventoryMenu({ page, inventory, canUse, use, beds, custo
   React.useEffect(() => {
     setPageIdx(0);
     inspect(null);
-  }, [page]);
+  }, [page, targetKind]);
 
   if (inspecting) {
     const owned = inventory[inspecting.id]?.owned === 'true';

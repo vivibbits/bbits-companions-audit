@@ -1,17 +1,17 @@
 import React from 'react';
-import { baseItemId, DEV_TASK_DESK_ID, getPetItem, isBoomboxPropId, isBoxPropId, isCartPropId, isConePropId, isKeycapPropId, ITEM_PX_PER_UNIT, loadItemsManifest, type PropBehaviour } from '../../lib/desktop/pet/petItems';
+import { baseItemId, DEV_TASK_DESK_ID, getPetItem, isBoomboxPropId, isBoxPropId, isCartPropId, isConePropId, isKeycapPropId, isUsageBloomPropId, ITEM_PX_PER_UNIT, loadItemsManifest, type PropBehaviour } from '../../lib/desktop/pet/petItems';
 import { DEFAULT_KEYCAP_SOUND_PROFILE, playKeycapSound } from '../../lib/desktop/pet/keycapAudio';
 import {
   canMovePlacedProp, dropProp, findStackTarget, tooSmallStackTarget, getPropDimensions, knockOffProp, nudgeStackedProp, layoutProps, liftProp, propSurfaceRect, propToySurfaces,
   settleProps, toPetPropInputs, type PetPropInput,
 } from '../../lib/desktop/pet/placedProps';
-import { fallbackPropSnapshot, loadPropSnapshot, propSnapshotKey } from '../../lib/desktop/pet/propSnapshots';
-import type { BedSnapshot } from '../../lib/desktop/pet/bedSnapshots';
+import { fallbackPropSnapshot, loadPropSnapshot, propSnapshotKey, type PropModelStatus, type PropSnapshot } from '../../lib/desktop/pet/propSnapshots';
 import { clampDeskPetScale, clampObjectSize, type PlacedProp } from '../../lib/desktop/pet/settings';
 import { monitorAt, nearestWorkArea, type Surface, type WorkAreaRect } from '../../lib/desktop/pet/perch';
 import type { PropFxKind } from '../../lib/desktop/pet/petBrain';
 import { actorZ, type PetActor } from './DeskPetActor';
 import { WorkshopPropCanvas, type PropFxSignal, type WorkshopPropCanvasHandle } from './WorkshopLiveCanvas';
+import { bodyHitProps, propBodyHitShape } from '../../lib/desktop/pet/bodyHitProfiles';
 
 export interface PropsStageHandle {
   inputs(areas: readonly WorkAreaRect[], scale: number): PetPropInput[];
@@ -137,6 +137,9 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
   onDragging: (dragging: boolean) => void;
   onCamera: (prop: PlacedProp) => void;
   onPlay?: (prop: PlacedProp) => void;
+  ordering?: boolean;
+  orderLabel?: (id: string) => string | undefined;
+  onOrder?: (prop: PlacedProp, x: number, y: number) => boolean;
   /** Right-click on an item: open its own menu (size, put away). */
   onMenu?: (id: string, x: number, y: number, rect?: DOMRect) => void;
   /** Live sound volume for mechanical/magnetic keycap clicks (0 when muted/focus). */
@@ -145,9 +148,10 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
   onCartCrash?: (info: { cartId: string; dir: -1 | 1; hard: boolean }) => void;
   /** Shared desktop background music state & radio controls for Retro Boombox. */
   musicPlaying?: boolean;
+  onUsageBloomOpen?: (display: NonNullable<ReturnType<WorkshopPropCanvasHandle['usageBloomDisplay']>>, id: string) => void;
   onBoomboxOpen?: (id: string, anchor: DOMRect) => void;
   onBoomboxAction?: (action: 'toggle' | 'stop' | 'prev' | 'next') => void;
-}>(({ placed, scale, hidden, fineYaw, save, onDragging, onCamera, onPlay, onMenu, soundVolume = 0.75, onCartCrash, musicPlaying = false, onBoomboxOpen, onBoomboxAction }, ref) => {
+}>(({ placed, scale, hidden, fineYaw, save, onDragging, onCamera, onPlay, ordering, orderLabel, onOrder, onMenu, soundVolume = 0.75, onCartCrash, musicPlaying = false, onBoomboxOpen, onBoomboxAction, onUsageBloomOpen }, ref) => {
   const fineYawRef = React.useRef(fineYaw);
   fineYawRef.current = fineYaw;
   const [yawReady, setYawReady] = React.useState(false);
@@ -174,7 +178,9 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
   React.useEffect(() => () => clearTimeout(tipTimeout.current), []);
   const boxTrapStart = React.useRef<Record<string, number>>({});
   const boxTrapLastRattle = React.useRef<Record<string, number>>({});
-  const [snaps, setSnaps] = React.useState<Record<string, BedSnapshot>>({});
+  const [snaps, setSnaps] = React.useState<Record<string, PropSnapshot>>({});
+  const [retryModel, setRetryModel] = React.useState<Record<string, number>>({});
+  const [workshopStatus, setWorkshopStatus] = React.useState<Record<string, PropModelStatus>>({});
   const [fxSignals, setFxSignals] = React.useState<Record<string, PropFxSignal>>({});
   const [occupiedKey, setOccupiedKey] = React.useState('');
   const propHandles = React.useRef<Record<string, WorkshopPropCanvasHandle | null>>({});
@@ -420,7 +426,7 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
       }
     });
     return () => { alive = false; };
-  }, [renderings]);
+  }, [renderings, retryModel]);
   const checkCartConeCollision = (cartId: string, cartX: number, cartY: number, vx: number, s: number, nowMs: number): { hit: boolean; hard: boolean; dir: -1 | 1 } | null => {
     const cartProp = positions.current.find((v) => v.id === cartId);
     if (!cartProp || Math.abs(vx) < 60) return null;
@@ -614,6 +620,10 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
     // A swipe on a locked prop must not turn into an accidental tap action.
     if (!active.moved && !canMovePlacedProp(positions.current, active.id) &&
         Math.hypot(event.clientX - active.x, event.clientY - active.y) > 5) return;
+    if (!cancelled && !active.moved && Math.hypot(event.clientX - active.x, event.clientY - active.y) <= 5) {
+      const target = positions.current.find((v) => v.id === active.id);
+      if (target && onOrder?.(target, event.clientX, event.clientY)) return;
+    }
     if (wasKeycap && !active.moved) {
       if (!cancelled && soundVolume > 0.001) {
         const currentProp = positions.current.find((v) => v.id === active.id);
@@ -646,6 +656,14 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
     }
     save(positions.current);
     if (!cancelled && !active.moved) {
+      if (isUsageBloomPropId(p.id)) {
+        const canvas = propHandles.current[p.id];
+        if (!canvas?.activateUsageBloom(event.clientX, event.clientY)) {
+          const display = canvas?.usageBloomDisplay();
+          if (display) onUsageBloomOpen?.(display, p.id);
+        }
+        return;
+      }
       if (isBoomboxPropId(p.id)) {
         playFx(p.id, 'wobble');
         if (onBoomboxOpen && (event.pointerType === 'touch' || window.matchMedia('(pointer: coarse) and (hover: none)').matches)) {
@@ -682,7 +700,21 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
     const liveYaw = fineYaw?.id === p.id ? fineYaw.rotation : undefined;
     const d = getPropDimensions(p.id, scale, p.size, liveYaw ?? p.rotation, p.rotationX, p.rotationZ);
     const at = initial.get(p.id) ?? { x: p.x, baseY: p.y };
-    const snap = snaps[propSnapshotKey(p.id, p.rotation, p.rotationX, p.rotationZ)] ?? snaps[propSnapshotKey(p.id)] ?? fallbackPropSnapshot(p.id);
+    const snapshotKey = propSnapshotKey(p.id, p.rotation, p.rotationX, p.rotationZ);
+    const loaded = snaps[snapshotKey] ?? snaps[propSnapshotKey(p.id)];
+    const snap = loaded ?? fallbackPropSnapshot(p.id);
+    const isLiveModel = p.id.startsWith('workshop-');
+    const status = isLiveModel ? workshopStatus[p.id] ?? 'loading' : loaded?.modelStatus ?? (loaded ? 'ready' : 'loading');
+    const retryItemModel = () => {
+      if (isLiveModel) setWorkshopStatus(old => ({...old, [p.id]: 'loading'}));
+      else setSnaps(old => {
+        const next = {...old};
+        delete next[snapshotKey];
+        if (next[propSnapshotKey(p.id)]?.modelStatus) delete next[propSnapshotKey(p.id)];
+        return next;
+      });
+      setRetryModel(old => ({...old, [p.id]: (old[p.id] ?? 0) + 1}));
+    };
     const style = { width: d.w, height: d.h, transform: `translate3d(${Math.round(at.x + d.left)}px, ${Math.round(at.baseY + d.top)}px, 0)`, display: hidden ? 'none' : undefined };
     const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return;
@@ -695,7 +727,7 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
       drag.current = { id: p.id, offX: live.x - e.clientX, offY: live.baseY - (p.screenOffsetY ?? 0) - e.clientY, x: e.clientX, y: e.clientY,
         prevX: live.x, prevT: nowMs, vx: 0, moved: false };
-      if (isKeycapPropId(p.id)) {
+      if (isKeycapPropId(p.id) && !ordering) {
         // Imperative zero-latency press + sound in the same frame (no React re-render or dragshield lag on rapid clicks!)
         propHandles.current[p.id]?.setManualPressed(true);
         if (soundVolume > 0.001) {
@@ -759,7 +791,11 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
     };
     const isWorkshop = p.id.startsWith('workshop-');
     const isTaskDesk = baseItemId(p.id) === DEV_TASK_DESK_ID;
-    const interactiveCursor = isKeycapPropId(p.id) || isBoomboxPropId(p.id) ? 'pointer' : 'grab';
+    const orderAction = orderLabel?.(p.id);
+    const interactiveCursor = orderAction ? 'crosshair' : isKeycapPropId(p.id) || isBoomboxPropId(p.id) ? 'pointer' : 'grab';
+    const hit = bodyHitProps(propBodyHitShape(p.id, !!(p.rotationX || p.rotationZ)), {
+      left: d.hitLeft, top: d.hitTop, width: d.hitW, height: d.hitH, cursor: interactiveCursor,
+    });
     const interactiveHandlers = {
       onContextMenu: (e: React.MouseEvent<HTMLDivElement>) => {
         e.preventDefault();
@@ -774,7 +810,7 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
     };
     return <div className="contents group/box-lid" key={p.id}>
       <div ref={(el) => { back.current[p.id] = el; }} data-pet-prop={p.id} data-item-rotation={liveYaw ?? p.rotation ?? 0} aria-label={getPetItem(p.id)?.displayName}
-        title={isTaskDesk ? 'Right-click to open Task Desk; drag to move' : undefined}
+        data-pet-order-action={orderAction} title={orderAction ?? (isTaskDesk ? 'Right-click to open Task Desk; drag to move' : isUsageBloomPropId(p.id) ? 'Drag to move • click to open Usage Bloom' : undefined)}
         tabIndex={isTaskDesk ? 0 : undefined}
         onKeyDown={isTaskDesk ? (e) => {
           if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'ContextMenu') return;
@@ -783,12 +819,12 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
           const rect = e.currentTarget.getBoundingClientRect();
           onMenu?.(p.id, rect.left + rect.width / 2, rect.top + rect.height / 2, rect);
         } : undefined}
-        className="pointer-events-none absolute left-0 top-0 touch-none select-none"
+        className="group/prop-controls pointer-events-none absolute left-0 top-0 touch-none select-none"
         style={isWorkshop ? style : { ...style, cursor: interactiveCursor }}
         {...(isWorkshop ? {} : interactiveHandlers)}>
         {isWorkshop ? (
           <>
-            {isBoxPropId(p.id) ? (
+            {!ordering && isBoxPropId(p.id) ? (
               <button
                 ref={(el) => { boxActions.current[p.id] = el; }}
                 type="button"
@@ -817,6 +853,8 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
             <div ref={(el) => { backImg.current[p.id] = el as unknown as HTMLImageElement | null; }} className="pointer-events-none block h-full w-full">
               <WorkshopPropCanvas
                 ref={(h) => { propHandles.current[p.id] = h; }}
+                key={retryModel[p.id] ?? 0}
+                onModelStatus={value => setWorkshopStatus(old => old[p.id] === value ? old : ({...old, [p.id]: value}))}
                 id={p.id}
                 width={d.w}
                 height={d.h}
@@ -841,14 +879,15 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
             </div>
             <div
               data-pet-prop-hit={p.id}
-              className="deskorb-interactive tauri-interactive group pointer-events-auto absolute touch-none select-none"
-              style={{ left: d.hitLeft, top: d.hitTop, width: d.hitW, height: d.hitH, cursor: interactiveCursor }}
+              className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none select-none"
+              {...hit}
               {...interactiveHandlers}
-            >
-              {isBoomboxPropId(p.id) ? (
+            />
+              {!ordering && isBoomboxPropId(p.id) ? (
                 <div
                   data-boombox-controls={p.id}
-                  className="deskorb-interactive tauri-interactive pointer-events-auto absolute bottom-1 left-1/2 flex -translate-x-1/2 items-center gap-0.5 rounded-full border border-[var(--sk-border)] bg-[var(--sk-surface)]/95 px-1.5 py-0.5 text-[10px] text-[var(--sk-ink)] opacity-0 shadow-md transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:!hidden focus-within:opacity-100 [@media(hover:none)]:!hidden"
+                  className="deskorb-interactive tauri-interactive pointer-events-none absolute flex -translate-x-1/2 -translate-y-full opacity-0 items-center gap-0.5 rounded-full border border-[var(--sk-border)] bg-[var(--sk-surface)]/95 px-1.5 py-0.5 text-[10px] text-[var(--sk-ink)] shadow-md group-hover/prop-controls:pointer-events-auto group-hover/prop-controls:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100 [@media(hover:none)]:!hidden"
+                  style={{ left: d.hitLeft + d.hitW * .5, top: d.hitTop + d.hitH - 4 }}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -858,11 +897,10 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
                   <button type="button" title="Next song" aria-label="Next song" className="rounded px-1 py-0.5 hover:bg-[var(--sk-surface-raised)]" onClick={() => onBoomboxAction?.('next')}>⏭</button>
                 </div>
               ) : null}
-            </div>
           </>
         ) : (
           <>
-            <div data-pet-prop-hit={p.id} className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none" style={{ left: d.hitLeft, top: d.hitTop, width: d.hitW, height: d.hitH, cursor: interactiveCursor }} />
+            <div data-pet-prop-hit={p.id} className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none" {...hit} />
             <img ref={(el) => { backImg.current[p.id] = el; }} src={snap.back} alt="" draggable={false} className="pointer-events-none block h-full w-full"
               style={{ visibility: liveYaw !== undefined && yawReady ? 'hidden' : undefined }} />
             {liveYaw !== undefined ? (
@@ -871,14 +909,26 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
             ) : null}
           </>
         )}
+        {status !== 'ready' && <div data-model-status={status} role="status"
+          className="pointer-events-none absolute left-1/2 top-1/2 z-20 flex max-w-[calc(100vw-24px)] -translate-x-1/2 -translate-y-1/2 flex-col items-center whitespace-nowrap rounded-lg border border-slate-500 bg-slate-950/95 px-2 py-1 text-center text-[11px] leading-snug text-white shadow-lg"
+          onPointerDown={e => e.stopPropagation()} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); }}>
+          <span className="flex items-center gap-1">
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 2v7m-3-3 3 3 3-3M3 10v3h10v-3" /></svg>
+            {status === 'loading' ? 'Loading model…' : status === 'unavailable' ? '3D preview unavailable' : 'Model download failed'}
+          </span>
+          {status !== 'loading' && <button type="button" aria-label={'Retry model for ' + (getPetItem(p.id)?.displayName ?? 'item')}
+            className="deskorb-interactive tauri-interactive pointer-events-auto mt-0.5 min-h-8 rounded px-2 text-xs font-semibold text-sky-200 underline focus-visible:outline focus-visible:outline-2"
+            onClick={e => {e.stopPropagation(); retryItemModel();}}>{status === 'failed' ? 'Retry download' : 'Try again'}</button>}
+        </div>}
       </div>
-      <div ref={(el) => { front.current[p.id] = el; }} data-pet-prop-front={p.id}
+      <div ref={(el) => { front.current[p.id] = el; }} data-pet-prop-front={p.id} data-pet-order-action={orderAction}
         className="pointer-events-none absolute left-0 top-0" style={{ ...style, display: 'none' }}>
         {isWorkshop && hasFrontWall(p.id) ? (
           <>
             <div ref={(el) => { frontImg.current[p.id] = el as unknown as HTMLImageElement | null; }} className="pointer-events-none block h-full w-full">
               <WorkshopPropCanvas
                 ref={(h) => { frontHandles.current[p.id] = h; }}
+                key={retryModel[p.id] ?? 0}
                 id={p.id}
                 width={d.w}
                 height={d.h}
@@ -900,8 +950,8 @@ export const DeskPetProps = React.forwardRef<PropsStageHandle, {
               <div
                 data-pet-box-front-hit={isBoxPropId(p.id) ? p.id : undefined}
                 className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none select-none"
-                style={{ left: d.hitLeft, top: d.hitTop + d.hitH * (isBoxPropId(p.id) ? 0.34 : 0.42), width: d.hitW,
-                  height: d.hitH * (isBoxPropId(p.id) ? 0.66 : 0.58), cursor: 'grab' }}
+                {...bodyHitProps('prop-front', { left: d.hitLeft, top: d.hitTop + d.hitH * (isBoxPropId(p.id) ? 0.34 : 0.42), width: d.hitW,
+                  height: d.hitH * (isBoxPropId(p.id) ? 0.66 : 0.58), cursor: interactiveCursor })}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   e.stopPropagation();

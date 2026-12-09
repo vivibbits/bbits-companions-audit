@@ -690,6 +690,24 @@ export function stepToy(
   const activeWindows = perchOnWindows ? input.windows : [];
   const areas = normalizedWorkAreas(input.workAreas);
   const halfW = dims.w / 2;
+  const contactHalf = dims.w * .21;
+  const fitsProp = (p: Surface) => !p.toyFit || p.x2 - p.x1 >= 2 * contactHalf;
+  const propEdge = (p: Surface) => p.toyFit ? contactHalf : 0;
+  function restOnPhysicalTop() {
+    let best: Surface | undefined;
+    let closest = 16;
+    for (const top of input.propSurfaces ?? []) {
+      if (!top.toyFit || !top.propId || !fitsProp(top) || state.x < top.x1 + contactHalf || state.x > top.x2 - contactHalf) continue;
+      const gap = Math.abs(top.y - state.y);
+      if (gap <= closest) { best = top; closest = gap; }
+    }
+    if (!best) return;
+    state.vx = state.vy = 0;
+    state.y = state.surfacePropY = best.y;
+    state.surfaceKind = 'prop';
+    state.surfacePropId = best.propId;
+    state.surfacePropX = (best.x1 + best.x2) / 2;
+  }
 
   // A wand is only a lure while the owner has picked it up. It falls straight down on release.
   if (state.kind === 'feather') {
@@ -716,10 +734,25 @@ export function stepToy(
         state.x = pos.x;
         state.y = pos.y;
       }
-      if (event.phase === 'up' || event.phase === 'cancel') state.dragging = false;
+      if (event.phase === 'up' || event.phase === 'cancel') {
+        state.dragging = false;
+        if (event.phase === 'up') restOnPhysicalTop();
+      }
     }
 
     if (!state.dragging) {
+      const top = state.surfaceKind === 'prop' && input.propSurfaces?.find(s => s.propId === state.surfacePropId && fitsProp(s));
+      if (top) {
+        const center = (top.x1 + top.x2) / 2;
+        const edge = propEdge(top);
+        state.x = Math.min(top.x2 - edge, Math.max(top.x1 + edge, state.x + center - (state.surfacePropX ?? center)));
+        state.y = state.surfacePropY = top.y;
+        state.surfacePropX = center;
+        state.angleDeg += (62 - state.angleDeg) * (1 - Math.exp(-22 * dt));
+        state.featherSamples = [];
+        state.featherSpeed = 0;
+        return { state, output: buildToyOutput(state, false, dims) };
+      }
       const pos = clampToWorkArea(state.x, state.y, dims.w * .36, dims.h * anchor[1], areas);
       const floor = pos.workArea.y + pos.workArea.h;
       state.vy += GRAVITY_PX * dt;
@@ -838,6 +871,7 @@ export function stepToy(
         state.dragSamples = [];
         state.surfaceKind = null;
         state.surfaceWindowId = null;
+        restOnPhysicalTop();
         state.interactSeq = (state.interactSeq ?? 0) + 1;
       }
     }
@@ -893,7 +927,7 @@ export function stepToy(
     }
   } else if (state.surfaceKind === 'prop') {
     // Ride a placed item's top 1:1 while it is dragged; fall when it is put away or she rolls off it.
-    const top = input.propSurfaces?.find((p) => p.propId === state.surfacePropId);
+    const top = input.propSurfaces?.find((p) => p.propId === state.surfacePropId && fitsProp(p));
     if (!top) {
       state.surfaceKind = null;
     } else {
@@ -901,7 +935,7 @@ export function stepToy(
       state.x += cx - (state.surfacePropX ?? cx);
       state.surfacePropX = cx;
       state.surfacePropY = top.y;
-      if (state.x < top.x1 || state.x > top.x2) state.surfaceKind = null;
+      if (state.x < top.x1 + propEdge(top) || state.x > top.x2 - propEdge(top)) state.surfaceKind = null;
       else state.y = top.y;
     }
   } else if (state.surfaceKind === 'ground') {
@@ -997,8 +1031,8 @@ export function stepToy(
       state.surfaceKind = null;
     }
   } else if (state.surfaceKind === 'prop') {
-    const top = input.propSurfaces?.find((p) => p.propId === state.surfacePropId);
-    if (!top || state.x < top.x1 || state.x > top.x2) state.surfaceKind = null;
+    const top = input.propSurfaces?.find((p) => p.propId === state.surfacePropId && fitsProp(p));
+    if (!top || state.x < top.x1 + propEdge(top) || state.x > top.x2 - propEdge(top)) state.surfaceKind = null;
   }
 
   // 4. Friction / air drag
@@ -1024,7 +1058,7 @@ export function stepToy(
       dims.minPerchWidth,
       input.orb,
       dims.orbSitOffsetPx,
-      input.propSurfaces?.length ? input.propSurfaces.filter((p) => p.propId !== state.skipPropId) : undefined,
+      input.propSurfaces?.length ? input.propSurfaces.filter((p) => p.propId !== state.skipPropId && fitsProp(p)).map((p) => p.toyFit ? { ...p, x1: p.x1 + contactHalf, x2: p.x2 - contactHalf } : p) : undefined,
     );
 
     if (state.y >= below.y) {

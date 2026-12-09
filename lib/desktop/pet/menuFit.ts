@@ -79,6 +79,22 @@ export function fitMenuToScreen(
   if (hasAvoid && avoidRect) {
     const rightSpace = area.x + area.w - MARGIN - (avoidRect.right + AVOID_GAP);
     const leftSpace = avoidRect.left - AVOID_GAP - (area.x + MARGIN);
+    // A narrow touch viewport may not have room beside the launcher.
+    // Give the menu its own scroll area above or below before overlapping it.
+    if (rightSpace < w && leftSpace < w) {
+      const above = Math.floor(avoidRect.top - AVOID_GAP - (area.y + MARGIN));
+      const below = Math.floor(area.y + area.h - MARGIN - (avoidRect.bottom + AVOID_GAP));
+      const available = Math.max(above, below);
+      if (available >= 80) {
+        const useAbove = above >= below;
+        const visibleHeight = Math.min(h, available);
+        return {
+          left: Math.round(left),
+          top: useAbove ? Math.floor(avoidRect.top - AVOID_GAP - visibleHeight) : Math.ceil(avoidRect.bottom + AVOID_GAP),
+          maxHeight: available,
+        };
+      }
+    }
     if (rightSpace >= w) {
       left = avoidRect.right + AVOID_GAP;
     } else if (leftSpace >= w) {
@@ -92,7 +108,8 @@ export function fitMenuToScreen(
   }
 
   return {
-    left: Math.round(left),
+    // An anchor can still point to the old viewport during resize or rotation.
+    left: Math.round(clamp(left, area.x + MARGIN, area.x + area.w - w - MARGIN)),
     top: Math.round(top),
     maxHeight: Math.round(maxHeight),
   };

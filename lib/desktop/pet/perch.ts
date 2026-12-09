@@ -50,6 +50,8 @@ export interface Surface {
   x2: number;
   windowId?: string | number;
   propId?: string;
+  /** This physical top must support the toy's central contact patch. */
+  toyFit?: boolean;
 }
 
 export const DEFAULT_CAT_WIDTH_PX = 96;

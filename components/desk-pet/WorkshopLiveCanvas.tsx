@@ -1,3 +1,4 @@
+import type { PropModelStatus } from '../../lib/desktop/pet/propSnapshots';
 import React from 'react';
 import * as THREE from 'three';
 import {
@@ -19,8 +20,12 @@ import {
 import { propModelSpec, propSnapshotCrop } from '../../lib/desktop/pet/placedProps';
 import type { PropFxKind } from '../../lib/desktop/pet/propPlay';
 import type { ToyState } from '../../lib/desktop/pet/toys';
-import { SmartObjectInstance, loadWorkshopFromUrl } from '../../lib/desktop/pet/workshop';
+import { withPlacementLoadDeadline } from '../../lib/desktop/pet/bedSnapshots';
+import { SmartObjectInstance, disposeWorkshopAsset, loadWorkshopFromUrl } from '../../lib/desktop/pet/workshop';
 import { radioPlaybackAppearance, isRadioAppearancePreviewing } from '../../lib/desktop/pet/radioAppearance';
+import { createDeskUsageBloom, type UsageBloomDisplaySource } from '../../lib/desktop/pet/usageBloomProp';
+import { subscribeUsageBloomStyle, usageBloomStyle, type BloomStyle } from '../../lib/desktop/pet/usageBloomAppearance';
+import { isUsageBloomPropId } from '../../lib/desktop/pet/petItems';
 import { SignalBloomBeat } from '../../lib/desktop/pet/workshop/signalBloomBeat';
 import { acquireSignalBloomMeter } from '../../lib/desktop/pet/signalBloomMeter';
 
@@ -68,6 +73,8 @@ export interface WorkshopPropCanvasHandle {
   setFacing(facing: PropFacing): void;
   driveCart(deltaUnits: number): void;
   setBoxClosed(closed: boolean): void;
+  activateUsageBloom(x: number, y: number): boolean;
+  usageBloomDisplay(): { source: UsageBloomDisplaySource; rect: DOMRect } | null;
 }
 
 /**
@@ -98,6 +105,7 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
   treeDecor?: TreeDecorConfig;
   clipFrontZ?: number;
   fxSignal?: PropFxSignal;
+  onModelStatus?: (status: PropModelStatus) => void;
 }>(({
   id,
   width,
@@ -121,7 +129,10 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
   treeDecor,
   clipFrontZ,
   fxSignal,
+  onModelStatus,
 }, ref) => {
+  const statusRef = React.useRef(onModelStatus);
+  statusRef.current = onModelStatus;
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const instanceRef = React.useRef<SmartObjectInstance | null>(null);
   const radioPlayingRef = React.useRef(radioPlaying);
@@ -168,7 +179,11 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
   const isBox = isBoxPropId(id);
   const isHolidayTree = isHolidayTreePropId(id);
 
+  const usageHit = React.useRef<((x: number, y: number) => boolean) | null>(null);
+  const usageDisplay = React.useRef<(() => { source: UsageBloomDisplaySource; rect: DOMRect } | null) | null>(null);
   React.useImperativeHandle(ref, () => ({
+    usageBloomDisplay() { return usageDisplay.current?.() ?? null; },
+    activateUsageBloom(x, y) { return usageHit.current?.(x, y) ?? false; },
     setManualPressed(pressed: boolean) {
       manualPressedRef.current = pressed;
       instanceRef.current?.setManualPressed(pressed);
@@ -284,12 +299,20 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
     let rafId = 0;
     let renderer: THREE.WebGLRenderer | null = null;
     let instance: SmartObjectInstance | null = null;
+    let usage: ReturnType<typeof createDeskUsageBloom> = null;
+    let stopUsageStyle: (()=>void) | undefined;
     let radio: SignalBloomBeat | null = null;
     let radioMeter: ReturnType<typeof acquireSignalBloomMeter> | null = null;
 
+    let downloaded = false;
+    statusRef.current?.('loading');
     (async () => {
       try {
-        const asset = await loadWorkshopFromUrl(item.glb, { idHint: id, siblingManifest: item.workshopManifest });
+        const asset = await withPlacementLoadDeadline(
+          signal => loadWorkshopFromUrl(item.glb, { idHint: id, siblingManifest: item.workshopManifest }, signal),
+          disposeWorkshopAsset,
+        );
+        downloaded = true;
         if (disposed) {
           new SmartObjectInstance(id, asset).dispose();
           return;
@@ -299,6 +322,7 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
         const crop = propSnapshotCrop(id, rotationRef.current, rotationXRef.current, rotationZRef.current);
         renderer = createTransparentRenderer(canvas, crop.w, crop.h, isBoomboxPropId(id));
         if (!renderer) {
+          statusRef.current?.('unavailable');
           new SmartObjectInstance(id, asset).dispose();
           return;
         }
@@ -342,6 +366,33 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
         };
 
         instance = new SmartObjectInstance(id, asset);
+        if (isUsageBloomPropId(id)) {
+          asset.modelRoot.scale.setScalar(5.4);
+          usage = createDeskUsageBloom(asset.modelRoot);
+          if (usage) canvas.dataset.usageBloom = 'compact';
+          const applyStyle = (style:BloomStyle) => {
+            usage?.style(style); canvas.dataset.usageSkin=style.skin; canvas.dataset.usageDecoration=style.decor; render();
+          };
+          applyStyle(usageBloomStyle(id));
+          stopUsageStyle=subscribeUsageBloomStyle(id,applyStyle);
+          usageDisplay.current = () => {
+            if (!usage) return null;
+            const rect = usage.projectScreen(camera, canvas.getBoundingClientRect());
+            return rect ? { source: usage.display, rect } : null;
+          };
+          usageHit.current = (x, y) => {
+            if (!usage) return false;
+            const box = canvas.getBoundingClientRect();
+            if (!box.width || !box.height) return false;
+            const ray = new THREE.Raycaster();
+            ray.setFromCamera(new THREE.Vector2(((x-box.left)/box.width)*2-1,1-((y-box.top)/box.height)*2), camera);
+            const hit = usage.hit(ray);
+            if (hit !== 'dial') return false;
+            usage.turn(); canvas.dataset.usageDialTurns = String(Number(canvas.dataset.usageDialTurns || 0) + 1);
+            render();
+            return true;
+          };
+        }
         if (isBoomboxPropId(id)) {
           radio = SignalBloomBeat.create(asset.modelRoot, asset.clips.get('Bloom_Open'),
             renderer.getContext().getContextAttributes()?.stencil ?? false);
@@ -395,6 +446,7 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
           const dt = Math.min(0.05, (nowMs - lastMs) / 1000);
           lastMs = nowMs;
           instance!.update(dt, 0, 0);
+
           if (radio) {
             const playing = radioPlayingRef.current;
             radio.tick(dt, playing || isRadioAppearancePreviewing(id, nowMs),
@@ -404,9 +456,10 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
         };
         instance.update(0.016, 0, 0);
         render();
+        statusRef.current?.('ready');
         rafId = requestAnimationFrame(renderTick);
       } catch {
-        // Fallback: canvas remains empty transparent if offline/jsdom
+        if (!disposed) statusRef.current?.(downloaded ? 'unavailable' : 'failed');
       }
     })();
 
@@ -417,6 +470,7 @@ export const WorkshopPropCanvas = React.forwardRef<WorkshopPropCanvasHandle, {
       instanceRef.current = null;
       radioMeter?.close();
       radio?.dispose();
+      usageHit.current = null; usageDisplay.current = null; stopUsageStyle?.(); usage?.dispose();
       instance?.dispose();
       renderer?.dispose();
     };

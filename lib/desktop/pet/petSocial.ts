@@ -140,6 +140,7 @@ export interface SocialInput {
   props?: readonly PetPropInput[];
   fullscreen?: boolean;
   focusJustCompleted?: boolean;
+  focusRunning?: boolean;
   force?: SocialPlayKind | null;
 }
 /** A seeded RNG is an explicit dependency; no global randomness or clock. */
@@ -219,7 +220,12 @@ export function socialSnapshot(id: string, kind: SocialSnapshot['kind'], s: PetB
   const surface = !airborne && seg ? { id: seg.windowId, y: seg.y, x1: seg.x1 + dims.hitHalfW, x2: seg.x2 - dims.hitHalfW }
     : !airborne && wa ? { id: null, y: wa.y + wa.h, x1: wa.x + dims.hitHalfW, x2: wa.x + wa.w - dims.hitHalfW } : null;
   const activePropId = s.propVisit?.id ?? s.socialPropId ?? (isPlacePropId(s.inBedId) ? s.inBedId : undefined) ?? (isPlacePropId(s.hopTargetBedId) ? s.hopTargetBedId : undefined);
+  const ambientDestination = s.goal ? undefined
+    : s.mode === 'ground_walk' || s.mode === 'perch_walk' ? { x: s.walkTargetX, y: s.walkTargetY ?? s.y }
+    : s.mode === 'hop_up' && s.hopTargetWindowId !== null ? { x: s.hopTargetX, y: s.hopTargetY }
+    : undefined;
   return { ...(activePropId ? { propId: activePropId } : {}), id, kind, x: s.x, y: s.y, facing: s.facing, mode: s.mode, bedId, hitW: dims.hitW, hitH: dims.hitH,
+    ...(ambientDestination ? { ambientDestination } : {}),
     scale: dims.scale, profileFrontPx: getPetKind(kind).profileFrontPx * dims.scale, profileBackPx: getPetKind(kind).profileBackPx * dims.scale,
     grounded: !!wa && !airborne && s.perchedWindowId === null, surface, held: s.mode === 'held', petted: s.mode === 'petted', hidden: s.mode === 'hidden',
     goalWalk: !!s.goal, gait: s.gait, walkTargetX: s.walkTargetX, socialToken: s.socialToken, socialBeatDone: s.socialBeatDone,
@@ -599,7 +605,7 @@ export function stepPetSocial(previous: SocialState, input: SocialInput, dtSecon
   const watch: Record<string, number | null> = Object.fromEntries(input.pets.map((p) => [p.id, null]));
   const quiet = !!input.settings.quiet;
   let toyOwnerId = input.toyOwnerId ?? null;
-  const enabled = input.settings.enabled && input.settings.petsPlayTogether !== false && !input.fullscreen && !input.focusJustCompleted;
+  const enabled = input.settings.enabled && input.settings.petsPlayTogether !== false && !input.fullscreen && !input.focusJustCompleted && !input.focusRunning;
   for (const key of Object.keys(state.cooldowns)) state.cooldowns[key] = Math.max(0, state.cooldowns[key] - dt);
   for (const table of [state.approachCooldowns!, state.primed!]) for (const key of Object.keys(table)) {
     table[key] -= dt;

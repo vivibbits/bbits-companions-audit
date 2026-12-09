@@ -95,8 +95,16 @@ export interface PropPlaySession {
   lastPropY?: number;
   lastPropFeetY?: number;
   onBoxLid?: boolean;
+  onBalanceTop?: boolean;
   lastCartVx?: number;
+  cartSpeedSmooth?: number;
+  cartReaction?: 'happy_hop' | 'social_startle_jump';
+  cartReactionUntil?: number;
   cartFxAt?: number;
+  /** Travel guard state is local to a beat; intentional seated play and box waits do not use it. */
+  travelBest?: number;
+  travelStillSec?: number;
+  waitingForLid?: boolean;
 }
 
 function clamp(v: number, lo: number, hi: number): number {

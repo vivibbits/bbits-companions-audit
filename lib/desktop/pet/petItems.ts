@@ -1,3 +1,4 @@
+import { modelBalanceSupports, modelToySupports, noFurnitureSupport, type ModelSupport } from './modelSupportProfiles';
 import type { PetWorkshopItemManifest } from './workshop/types';
 
 import { TASK_DESK_PROP_MODEL, TASK_DESK_PROP_ICON } from './taskDeskPropModel';
@@ -65,7 +66,7 @@ export interface FoodSpec {
 }
 /** The fish treat's food entry (it keeps its legacy item id and its 10-minute cooldown). */
 export const FISH_TREAT_FOOD: FoodSpec = Object.freeze({ fullness: .25, effect: 'none', size: [64, 44] as const });
-export interface ItemSurface { topY: number; halfWidth: number; halfDepth?: number; centerX?: number }
+export type ItemSurface = ModelSupport;
 const yarn: ToyTuning = { size: 70, restitution: .45, minBounceSpeed: 140, friction: 2.2, spin: 'roll', anchor: [.5, .5] };
 function item(short: string, displayName: string, group: PetItem['group'], behaviour: PetItem['behaviour'], extra: Partial<PetItem> = {}): PetItem {
   const id = `vivi-pet-${short}`;
@@ -80,6 +81,13 @@ function workshopPlace(id: string, displayName: string, behaviour: PropBehaviour
 function workshopWear(id: string, displayName: string, behaviour: WearSlot): PetItem {
   return { id: `workshop-${id}`, displayName, group: 'wear', behaviour, glb: `/pets/workshop/models/${id}.glb`, icon: `/pets/workshop/icons/${id}.png` };
 }
+export const DEV_USAGE_BLOOM_ID = 'workshop-usage_bloom_dev';
+const DEV_USAGE_BLOOM: PetItem = {
+  id: DEV_USAGE_BLOOM_ID, displayName: 'Usage Bloom (Dev)', group: 'place', behaviour: 'admire',
+  glb: '/api/dev/usage-bloom-model', icon: '', bounds: [1.45, .99, .86],
+  defaultSize: 1.25, platforms: ['desktop'], stackable: true, footprint: 1.45,
+};
+export const isUsageBloomPropId = (id: string | undefined) => process.env.NODE_ENV === 'development' && baseItemId(id) === DEV_USAGE_BLOOM_ID;
 export const DEV_TASK_DESK_ID = 'dev-task-desk';
 const DEV_TASK_DESK: PetItem = {
   id: DEV_TASK_DESK_ID, displayName: 'Task Desk', group: 'place', behaviour: 'admire',
@@ -165,9 +173,9 @@ export const PET_ITEMS: readonly PetItem[] = [
     "glb": "/pets/items/vivi-pet-quilt-play-tunnel/model.glb",
     "icon": "/pets/items/vivi-pet-quilt-play-tunnel/icon.png",
     "bounds": [
-      2,
-      1.2,
-      1.3
+      1.8767,
+      1.4736,
+      1.5638
     ],
     "weight": 1.3,
     "surface": {
@@ -717,6 +725,12 @@ export function registerPetItemForTests(item: PetItem): () => void {
   extraItems.push(item);
   return () => { const i = extraItems.indexOf(item); if (i >= 0) extraItems.splice(i, 1); };
 }
+/** Wearable compatibility for the selected companion. */
+export function canWearPetItem(kind: string, id: string | undefined): boolean {
+  return baseItemId(id) !== 'vivi-pet-strawberry-satchel' ||
+    (kind !== 'creator-lifequest-vivi' && kind !== 'creator-lifequest-jingjing');
+}
+
 /** Strips `#2`, `#3` instance suffixes so multi-placed items share the same catalog definition. */
 export function baseItemId(id: string | null | undefined): string {
   if (!id) return '';
@@ -782,6 +796,7 @@ export function nextPropInstanceId(baseId: string, existingIds: readonly string[
 }
 export function getPetItem(id: string | null | undefined): PetItem | undefined {
   const key = baseItemId(id);
+  if (isUsageBloomPropId(key ?? undefined)) return DEV_USAGE_BLOOM;
   if (key === DEV_TASK_DESK_ID && process.env.NODE_ENV === 'development') return DEV_TASK_DESK;
   return PET_ITEMS.find((item) => item.id === key) ?? PET_FOODS.find((item) => item.id === key) ?? extraItems.find((item) => item.id === key);
 }
@@ -795,9 +810,20 @@ export function getFoodSpec(itemId: string | null | undefined): FoodSpec | undef
 /** Only the fish treat has the 10-minute cooldown; the N1 foods can be put out any time. */
 export function isFishTreat(itemId: string | null | undefined): boolean { return !itemId || itemId === 'desk-fish-treat'; }
 /** The flat top an item offers to other items, or undefined. */
-export function getItemSurface(id: string | null | undefined): ItemSurface | undefined { return getPetItem(id)?.surface; }
+export function getItemSurface(id: string | null | undefined): ItemSurface | undefined {
+  const item = getPetItem(id);
+  return item && !noFurnitureSupport.has(item.id) ? item.surface : undefined;
+}
+/** Small-toy support can be smaller or at a different height than the furniture seating/stacking point. */
+export function getItemToySupport(id: string | null | undefined): ItemSurface | undefined {
+  const item = getPetItem(id);
+  return item ? modelToySupports[item.id] ?? getItemSurface(id) : undefined;
+}
 /** The top a dropped pet can land on, or undefined. */
-export function getItemPetSurface(id: string | null | undefined): ItemSurface | undefined { return getPetItem(id)?.petSurface; }
+export function getItemPetSurface(id: string | null | undefined): ItemSurface | undefined {
+  const item = getPetItem(id);
+  return item ? modelBalanceSupports[item.id] ?? item.petSurface : undefined;
+}
 interface StackPose { id: string; size?: number; rotation?: number; rotationX?: number; rotationZ?: number }
 
 /** Scaled half-width of a child's projected footprint, in item metres. */
@@ -872,10 +898,21 @@ export function getItemManifest(id: string): ItemManifestEntry | undefined { ret
 export function loadItemsManifest(): Promise<ItemsManifest> {
   if (!manifestPromise) manifestPromise = (async () => {
     try {
-      const res = await fetch('/pets/items/items.json');
+      const manifestUrl = '/pets/items/items.json';
+      const res = await fetch(manifestUrl);
       if (res.ok) {
         const data = await res.json();
-        if (data && typeof data.items === 'object' && data.items) manifest = data;
+        if (data && typeof data.items === 'object' && data.items) {
+          // Hosted bundles scope asset requests; JSON still contains desktop asset paths.
+          const assetPrefix = manifestUrl.slice(0, -('pets/items/items.json'.length + 1));
+          if (assetPrefix) for (const entry of Object.values(data.items) as ItemManifestEntry[]) {
+            for (const field of ['glb', 'icon'] as const) {
+              const asset = entry?.[field];
+              if (typeof asset === 'string' && asset.split('/')[1] === 'pets') entry[field] = assetPrefix + asset;
+            }
+          }
+          manifest = data;
+        }
       }
     } catch { /* Missing assets during parallel asset production are expected. */ }
     return manifest;

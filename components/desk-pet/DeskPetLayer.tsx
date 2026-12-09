@@ -1,13 +1,23 @@
+import { TaskAgentStage, useTaskAgentStage } from './TaskAgentStage';
+import { isStagePetId, placeStagePets, stageRows, stageTaskEvidence } from '../../lib/desktop/pet/taskAgentStage';
+import { TaskCompanionControls, TaskWorkSignal, taskCompanionCue, taskCompanionPhase, useTaskCompanionScene, type TaskCompanionMode } from './TaskCompanionScene';
+import { UsageBloomPanel } from './UsageBloomPanel';
+import type { UsageBloomDisplaySource } from '../../lib/desktop/pet/usageBloomProp';
+import { bodyHitProps, toyBodyHitShape } from '../../lib/desktop/pet/bodyHitProfiles';
+import { UsageBloomStyleControls } from './UsageBloomStyleControls';
+import { CompanionMenuArt, type MenuArtKind } from './CompanionMenuArt';
+import { PlacedItemsMenu, type PlacedItemRow } from './PlacedItemsMenu';
 import { getRadioAppearance } from '../../lib/desktop/pet/radioAppearance';
 import { RadioMobilePlayer } from './RadioMobilePlayer';
 import { RadioAppearanceControls } from './RadioAppearanceControls';
 import { RadioBladeControls } from './RadioBladeControls';
 import { DeskPetProps, type PropsStageHandle } from './DeskPetProps';
+import { MailboxToy, useMailboxToyScene, type MailboxToyOptions } from './MailboxToy';
 import { ChevronRight, PawPrint, Timer, X } from 'lucide-react';
 import { WorkshopToyCanvas } from './WorkshopLiveCanvas';
 import { ThreadedToy, type ThreadedToyHandle } from './ThreadedToy';
 import { toyThreadStyle } from '../../lib/desktop/pet/toyThreadArt';
-import { baseItemId, DEV_TASK_DESK_ID, getAvailablePetItems, getFoodSpec, getItemPetSurface, getPetItem, getToyRenderAnchor, isBoomboxPropId, isBoxPropId, isCartPropId, isCustomizableWearId, isDecoratableTreePropId, isHolidayTreePropId, isKeycapPropId, nextPropInstanceId, PET_FOODS, supportsPetItem, type PetItem, type WearSlot } from '../../lib/desktop/pet/petItems';
+import { baseItemId, canWearPetItem, DEV_TASK_DESK_ID, DEV_USAGE_BLOOM_ID, isUsageBloomPropId, getAvailablePetItems, getFoodSpec, getItemPetSurface, getPetItem, getToyRenderAnchor, isBoomboxPropId, isBoxPropId, isCartPropId, isCustomizableWearId, isDecoratableTreePropId, isHolidayTreePropId, isKeycapPropId, nextPropInstanceId, PET_FOODS, supportsPetItem, type PetItem, type WearSlot } from '../../lib/desktop/pet/petItems';
 import { applyPetItemCustomization, migratePetInventory, savePetItemCustomization, unlockPetItem, usePetInventory, type PetItemCustomization } from '../../lib/desktop/pet/sharedInventory';
 import { usePetMusicBridge } from '../../lib/desktop/pet/sharedMusic';
 import { DeskPetInventoryMenu } from './DeskPetInventoryMenu';
@@ -47,7 +57,8 @@ import {
 } from '../../lib/desktop/pet/keycapAudio';
 // N1: energy and hunger (the brain steps them; the layer restores, saves and shares).
 import { clamp01, foodShare, needsEnabled, restoreNeeds, shareTargets } from '../../lib/desktop/pet/petNeeds';
-import { getPropDimensions, layoutProps, placeNewProp, removeProp, setPropHovering, settleProps } from '../../lib/desktop/pet/placedProps';
+import { getPropDimensions, layoutProps, placeNewProp, removeProp, setPropHovering, settleProps, type PetPropInput } from '../../lib/desktop/pet/placedProps';
+import { perchSpot } from '../../lib/desktop/pet/propPlay';
 import type { PetPreviewOptions } from '../../lib/desktop/pet/petPreview';
 import React from 'react';
 import { createSocialState, socialSnapshot, stepPetSocial, type SocialPlayKind } from '../../lib/desktop/pet/petSocial';
@@ -129,7 +140,7 @@ import {
   type BedKind,
   type PlacedBed,
 } from '../../lib/desktop/pet/beds';
-import { bedSnapshotKey, getFallbackBedSnapshots, loadBedSnapshots, loadBedSnapshot, type BedSnapshot } from '../../lib/desktop/pet/bedSnapshots';
+import { bedSnapshotKey, getFallbackBedSnapshots, loadBedSnapshot, retryBedSnapshot, type BedSnapshot } from '../../lib/desktop/pet/bedSnapshots';
 import { loadPropSnapshot } from '../../lib/desktop/pet/propSnapshots';
 // SFX1: pet sound effects (sound only; nothing in it feeds back into behaviour).
 import { createDeskPetSounds } from '../../lib/desktop/pet/petSound';
@@ -206,15 +217,18 @@ export interface DeskPetLayerProps {
   focusJustCompleted?: boolean;
   /** A timer call celebrates with one pet. The timer owns playback of its voice. */
   timerPetCall?: { id: string; nonce: number } | null;
-  orbMenuRequest?: { anchor: MenuAvoidRect; nonce: number } | null;
+  orbMenuRequest?: { anchor: MenuAvoidRect; nonce: number; close?: boolean } | null;
   onOpenTimerOptions?: () => void;
+  enableCompanionOrders?: boolean;
   onOpenCreatorPacks?: (anchor?: DOMRect) => void;
   creatorPackLabel?: string;
   showCreatorPackOnMainMenu?: boolean;
   taskDeskAddon?: React.ReactNode;
+  taskCompanionMode?: TaskCompanionMode;
   mailboxAddon?: React.ReactNode;
   /** A local, opted-in mail delivery. No message details are passed to the pet layer. */
   mailboxDeliveryNonce?: number | null;
+  mailboxToy?: MailboxToyOptions;
   onOrbMenuVisibility?: (visible: boolean) => void;
   /** Optional external toy selection trigger (e.g. `/dev/pet-preview` toolbar). */
   requestedToy?: { kind: ToyKind; itemId?: string | null; nonce: number } | null;
@@ -254,12 +268,15 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   timerPetCall = null,
   orbMenuRequest = null,
   onOpenTimerOptions,
+  enableCompanionOrders = false,
   onOpenCreatorPacks,
   creatorPackLabel = 'Import a custom pet…',
   showCreatorPackOnMainMenu = false,
   taskDeskAddon,
+  taskCompanionMode,
   mailboxAddon,
   mailboxDeliveryNonce = null,
+  mailboxToy,
   onOrbMenuVisibility,
   requestedToy = null,
   preview = null,
@@ -270,7 +287,12 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   onDebugSnapshot,
 }) => {
   const stored = useDeskPetSettings();
-  const updateSettings = stored.updateSettings;
+  const updateSettings = React.useCallback((patch: Parameters<typeof stored.updateSettings>[0]) => {
+    const clean = { ...patch };
+    if (clean.pets) clean.pets = clean.pets.filter(p=>!isStagePetId(p.id));
+    if (clean.petNeeds) clean.petNeeds = Object.fromEntries(Object.entries(clean.petNeeds).filter(([id])=>!isStagePetId(id)));
+    return stored.updateSettings(clean);
+  },[stored.updateSettings]);
   const [sizeCalibration, setSizeCalibration] = React.useState(false);
   const [sizeComparisonRight, setSizeComparisonRight] = React.useState(false);
   const [sizeCalibrationNotice, setSizeCalibrationNotice] = React.useState('');
@@ -287,9 +309,42 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
       ...(getDevItemSizeDefault(prop.id) !== undefined ? { size: prop.size ?? 1 } : {}),
     })),
   }), [stored.settings, inventory]);
-  const settings = preview ? { ...stored.settings, ...(preview.scale !== undefined ? { scale: preview.scale } : {}),
+  const regularSettings = preview ? { ...stored.settings, ...(preview.scale !== undefined ? { scale: preview.scale } : {}),
     ...(preview.props ? { props: previewPlacement?.source === preview.props ? previewPlacement.props : preview.props } : {}),
     pets: stored.settings.pets.map((p, i) => i === 0 ? { ...p, ...(preview.kind ? { kind: preview.kind } : {}), ...(preview.wear ? { wear: preview.wear } : {}) } : p) } : syncedSettings;
+  const taskScene = useTaskCompanionScene(taskCompanionMode);
+  const agentStageMode = process.env.NODE_ENV === 'development' ? taskCompanionMode : undefined;
+  const agentStage = useTaskAgentStage(agentStageMode);
+  const rosterRows = stageRows(agentStage.prefs,taskScene.tasks,taskScene.stale);
+  const stageCast = placeStagePets(rosterRows,agentStageMode?agentStage.prefs:{...agentStage.prefs,on:false},
+    regularSettings.pets,new Set(Object.keys(taskScene.links)),getAvailablePetKinds());
+  const settings = stageCast.extra.length ? {...regularSettings,pets:[...regularSettings.pets,...stageCast.extra]} : regularSettings;
+  React.useEffect(()=>{if(agentStageMode&&agentStage.prefs.on)taskScene.activate();},
+    [agentStageMode,agentStage.prefs.on,taskScene.activate]);
+  const workRole = (id:string) => {
+    const link=taskScene.links[id], roster=stageCast.seat.get(id);
+    if (link?.show) return {task:taskScene.taskFor(id),stale:taskScene.stale,difficulty:link.difficulty,agent:undefined,workers:undefined,fingerprint:link.taskId};
+    if (roster) return {...stageTaskEvidence(roster.representative,taskScene.stale),difficulty:undefined,agent:roster.slot.name.trim()||'Agent',workers:roster.activeWorkers,fingerprint:'slot-'+roster.slot.id+':'+(roster.representative?.id??'')+':'+roster.activeWorkers};
+    return null;
+  };
+  const workCues = React.useRef(new Map<string,{clip:PetClipName;until:number}>());
+  const previousWork = React.useRef(new Map<string,string>());
+  React.useEffect(()=>{
+    if (!taskCompanionMode) return;
+    const current = new Map<string,string>();
+    for (const pet of settings.pets) {
+      const role=workRole(pet.id);
+      if (!role) {workCues.current.delete(pet.id);continue;}
+      const phase=taskCompanionPhase(role.task,role.stale,taskCompanionMode==='demo');
+      const fingerprint=role.fingerprint+':'+phase;
+      current.set(pet.id,fingerprint);
+      if (previousWork.current.get(pet.id)===fingerprint) continue;
+      workCues.current.delete(pet.id);
+      const clip=taskCompanionCue(phase);
+      if (clip && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) workCues.current.set(pet.id,{clip,until:performance.now()+Math.min(2400,CLIP_DURATIONS_SEC[clip]*1000)});
+    }
+    previousWork.current=current;
+  },[taskCompanionMode,settings.pets,taskScene.links,taskScene.tasks,taskScene.stale,agentStage.prefs]);
   usePetMusicBridge(!preview && settings.enabled);
   React.useEffect(() => {
     if (!preview) void migratePetInventory(
@@ -300,11 +355,40 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   const previewRef = React.useRef(preview); previewRef.current = preview;
   const propsStageRef = React.useRef<PropsStageHandle>(null);
   const cameraRef = React.useRef<{ id: string; nonce: number; x: number; y: number; sourcePetId?: string } | null>(null);
-  const playPropRef = React.useRef<{ id: string; petId?: string; nonce: number } | null>(null);
+  const playPropRef = React.useRef<{ id: string; petId?: string; nonce: number; ownerOrder?: 'bed' | 'prop' } | null>(null);
+  const orderPropsRef = React.useRef<readonly PetPropInput[]>([]);
+  const pendingOrderRef = React.useRef<{ petId: string; nonce: number; text: string; x: number; y: number; untilMs: number } | null>(null);
+  const [commandPetId, setCommandPetId] = React.useState<string | null>(null);
+  const [commandCue, setCommandCue] = React.useState<{ text: string; x: number; y: number; accepted: boolean } | null>(null);
+  const [commandHover, setCommandHover] = React.useState<{ text: string; x: number; y: number } | null>(null);
+  const commandCueTimer = React.useRef<number | undefined>(undefined);
+  const showCommandCue = React.useCallback((text: string, x: number, y: number, accepted: boolean) => {
+    window.clearTimeout(commandCueTimer.current);
+    setCommandCue({ text, x, y, accepted });
+    commandCueTimer.current = window.setTimeout(() => setCommandCue(null), 1800);
+  }, []);
+  React.useEffect(() => () => window.clearTimeout(commandCueTimer.current), []);
+  React.useEffect(() => {
+    if (!commandPetId) return;
+    const clearSelection = () => {
+      setCommandPetId(null);
+      setCommandHover(null);
+    };
+    const clear = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') clearSelection();
+    };
+    const timeout = window.setTimeout(clearSelection, 8000);
+    window.addEventListener('keydown', clear);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener('keydown', clear);
+    };
+  }, [commandPetId]);
   const cartCrashRef = React.useRef<{ cartId: string; dir: -1 | 1; hard: boolean; nonce: number } | null>(null);
   /** A pet knocked an item off a surface: nearby pets turn to look (one broadcast per knock). */
   const lookAtRef = React.useRef<{ nonce: number; x: number; y: number; sourcePetId?: string } | null>(null);
   const [draggingProp, setDraggingProp] = React.useState(false);
+  const [usageBloomAnchor, setUsageBloomAnchor] = React.useState<{ rect: MenuAvoidRect; source: UsageBloomDisplaySource; id: string } | null>(null);
   const [radioMobile, setRadioMobile] = React.useState<{ id: string; anchor: DOMRect } | null>(null);
   const boomboxFileInputRef = React.useRef<HTMLInputElement | null>(null);
   const [audioSettings, setAudioSettings] = React.useState<DesktopAudioSettings>(() => readDesktopAudioSettings());
@@ -353,7 +437,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   }
   const [menuPetId, setMenuPetId] = React.useState(settings.pets[0].id);
   /** Which page of the menu is showing; an object menu (bed or item) replaces the pages. */
-  const [menuPage, setMenuPage] = React.useState<'main' | 'pet' | 'pet-kind' | 'wear' | 'add-pet' | 'toys' | 'settings' | 'inventory' | 'shop'>('main');
+  const [menuPage, setMenuPage] = React.useState<'main' | 'pet' | 'pet-kind' | 'wear' | 'add-pet' | 'toys' | 'settings' | 'inventory' | 'shop' | 'placed' | 'task-stage'>('main');
   const [editingFromInventory, setEditingFromInventory] = React.useState(false);
   const [menuObject, setMenuObject] = React.useState<{ type: 'bed'; kind: BedKind; id?: string } | { type: 'prop'; id: string } | { type: 'toy'; uid?: string } | null>(null);
   const [fineYaw, setFineYaw] = React.useState<{ type: 'bed' | 'prop'; id: string; rotation: number; committed?: boolean } | null>(null);
@@ -384,7 +468,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   React.useEffect(() => {
     setWearEditor(null);
     setItemSection(null);
-    if (menuRef.current) menuRef.current.scrollTop = 0;
+    if (menuScrollRef.current) menuScrollRef.current.scrollTop = 0;
   }, [menuPage, menuObject, menuPetId]);
   const menuPetIdRef = React.useRef(menuPetId);
   menuPetIdRef.current = menuPetId;
@@ -433,23 +517,25 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
 
   // Beds: live positions (moved while dragging), persisted to settings on drop.
   const bedsRef = React.useRef<PlacedBed[]>(settings.beds ?? []);
-  const bedDragRef = React.useRef<{ id: string; kind: BedKind; offX: number; offY: number } | null>(null);
+  const bedDragRef = React.useRef<{ id: string; kind: BedKind; offX: number; offY: number; x: number; y: number; ordering: boolean; moved: boolean } | null>(null);
   const bedBackRefs = React.useRef<Partial<Record<string, HTMLDivElement | null>>>({});
   const bedFrontRefs = React.useRef<Partial<Record<string, HTMLDivElement | null>>>({});
   const [draggingBed, setDraggingBed] = React.useState(false);
   const [bedSnapshots, setBedSnapshots] = React.useState(() => getFallbackBedSnapshots());
   const [angledBeds, setAngledBeds] = React.useState<Record<string, BedSnapshot>>({});
+  const [bedRetry, setBedRetry] = React.useState(0);
   const rotatedBeds = (settings.beds ?? []).filter(b => b.rotation || b.rotationX || b.rotationZ);
   const bedAngles = Array.from(new Set(rotatedBeds.map(b => bedSnapshotKey(b.kind, b.rotation, b.rotationX, b.rotationZ)))).sort().join('|');
   React.useEffect(() => {
     if (!settings.enabled || !bedAngles) return;
     let active = true;
-    void Promise.all(Array.from(new Map(rotatedBeds.map(b => [bedSnapshotKey(b.kind, b.rotation, b.rotationX, b.rotationZ), b]))).map(async ([key, b]) => {
-      const snapshot = await loadBedSnapshot(b.kind, b.rotation, b.rotationX, b.rotationZ);
-      return [key, snapshot] as const;
-    })).then(entries => { if (active) setAngledBeds(Object.fromEntries(entries)); }).catch(() => {});
+    const unique = new Map(rotatedBeds.map(b => [bedSnapshotKey(b.kind, b.rotation, b.rotationX, b.rotationZ), b]));
+    for (const [key, bed] of Array.from(unique)) {
+      void loadBedSnapshot(bed.kind, bed.rotation, bed.rotationX, bed.rotationZ)
+        .then(snapshot => { if (active) setAngledBeds(old => ({ ...old, [key]: snapshot })); });
+    }
     return () => { active = false; };
-  }, [settings.enabled, bedAngles]);
+  }, [settings.enabled, bedAngles, bedRetry]);
   const bedSnapshot = (b: PlacedBed) =>
     ((b.rotation || b.rotationX || b.rotationZ) ? angledBeds[bedSnapshotKey(b.kind, b.rotation, b.rotationX, b.rotationZ)] : undefined) ?? bedSnapshots[b.kind];
   React.useEffect(() => {
@@ -458,17 +544,30 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   // Beds come from localStorage, so draw them only after mount (the server render has none).
   const [mounted, setMounted] = React.useState(false);
   React.useEffect(() => setMounted(true), []);
-  const hasBeds = (settings.beds?.length ?? 0) > 0 || menuPage === 'inventory';
+  const placedBedKinds = Array.from(new Set((settings.beds ?? []).map(b => b.kind))).sort().join('|');
   React.useEffect(() => {
-    if (!settings.enabled || !hasBeds) return;
+    if (!settings.enabled || (!placedBedKinds && menuPage !== 'inventory')) return;
     let alive = true;
-    void loadBedSnapshots().then((snaps) => {
-      if (alive) setBedSnapshots(snaps);
-    });
+    const kinds = menuPage === 'inventory' ? BED_KINDS : placedBedKinds.split('|') as BedKind[];
+    for (const kind of kinds) {
+      void loadBedSnapshot(kind).then(snapshot => {
+        if (alive) setBedSnapshots(old => ({ ...old, [kind]: snapshot }));
+      });
+    }
     return () => {
       alive = false;
     };
-  }, [settings.enabled, hasBeds]);
+  }, [settings.enabled, placedBedKinds, menuPage, bedRetry]);
+  const retryBed = (bed: PlacedBed) => {
+    retryBedSnapshot(bed.kind, bed.rotation, bed.rotationX, bed.rotationZ);
+    if (bed.rotation || bed.rotationX || bed.rotationZ) {
+      const key = bedSnapshotKey(bed.kind, bed.rotation, bed.rotationX, bed.rotationZ);
+      setAngledBeds(old => ({ ...old, [key]: { ...getFallbackBedSnapshots()[bed.kind], loadStatus: 'loading' } }));
+    } else {
+      setBedSnapshots(old => ({ ...old, [bed.kind]: getFallbackBedSnapshots()[bed.kind] }));
+    }
+    setBedRetry(n => n + 1);
+  };
 
   const settingsRef = React.useRef(settings);
   settingsRef.current = settings;
@@ -498,9 +597,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   }
   prevFocusCompletedPropRef.current = focusJustCompleted;
 
-  const mailCarrier = mailboxDeliveryNonce === null ? null : settings.pets.find((p) => p.kind === 'little-vivi')?.id ?? null;
-  const mailRef = React.useRef({ carrier: mailCarrier, nonce: mailboxDeliveryNonce });
-  mailRef.current = { carrier: mailCarrier, nonce: mailboxDeliveryNonce };
+  const mailCarrier = mailboxToy?.placed ? settings.pets.find((p) => p.kind === 'little-vivi')?.id ?? null : null;
   const timerPetCallRef = React.useRef(timerPetCall);
   timerPetCallRef.current = timerPetCall;
   const lastTimerPetCallRef = React.useRef<number | null>(null);
@@ -510,6 +607,36 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
 
   const [petsHidden, setHidden] = React.useState(false);
   const hidden = petsHidden || !settings.enabled;
+  const mailScene = useMailboxToyScene({
+    options: mailboxToy, event: mailboxDeliveryNonce,
+    blocked: hidden || focusRunning || settings.rested || !mounted,
+    hasCarrier: !!mailCarrier,
+    areas: workAreasRef,
+    getDistances: point => {
+      const state = mailCarrier ? actorsRef.current.get(mailCarrier)?.state : null;
+      const orb = orbRectRef.current;
+      if (!state || state.mode === 'held') return { nearToy: false, nearOrb: false };
+      return {
+        nearToy: Math.abs(state.x - (point.x - 40)) <= 28 && Math.abs(state.y - point.y) <= 40,
+        nearOrb: !!orb && Math.abs(state.x - (orb.x + orb.w / 2)) <= 50 && !state.perchedWindowId,
+      };
+    },
+  });
+  const mailRef = React.useRef({ carrier: mailCarrier, toy: mailScene.toy, point: mailScene.point });
+  mailRef.current = { carrier: mailCarrier, toy: mailScene.toy, point: mailScene.point };
+  const ordersAvailable = enableCompanionOrders && !hidden && !settings.rested && !focusRunning;
+  const selectedForOrder = ordersAvailable && settings.pets.some(p => p.id === commandPetId) ? commandPetId : null;
+  React.useEffect(() => {
+    if (selectedForOrder !== commandPetId) {
+      setCommandPetId(null);
+      setCommandHover(null);
+    }
+    if (!ordersAvailable) {
+      pendingOrderRef.current = null;
+      if (playPropRef.current?.ownerOrder) playPropRef.current = { id: '', nonce: playPropRef.current.nonce };
+      setCommandCue(null);
+    }
+  }, [ordersAvailable, selectedForOrder, commandPetId]);
   const [draggingCarry, setDraggingCarry] = React.useState(false);
   const [draggingToy, setDraggingToy] = React.useState(false);
   const [activeToy, setActiveToy] = React.useState<ToyKind>('none');
@@ -530,8 +657,13 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   }, [fineYaw, activeFineYaw]);
   const [orbMenu, setOrbMenu] = React.useState(false);
   const menuRef = React.useRef<HTMLDivElement | null>(null);
+  const menuScrollRef = React.useRef<HTMLDivElement | null>(null);
   React.useEffect(() => {
     if (!orbMenuRequest) return;
+    if (orbMenuRequest.close) {
+      setMenuPos(null);
+      return;
+    }
     const { anchor } = orbMenuRequest;
     setOrbMenu(true);
     setMenuPage('main');
@@ -556,9 +688,11 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
       const menu = menuRef.current;
       if (!menu) return;
       const rect = menu.getBoundingClientRect();
+      const body = menuScrollRef.current;
+      const contentHeight = rect.height + (body ? Math.max(0, body.scrollHeight - body.clientHeight) : 0);
       const custom = menuCustomPosRef.current;
       if (custom) {
-        const place = fitMovedMenu(custom, { w: rect.width || menu.offsetWidth || 224, h: Math.max(rect.height, menu.scrollHeight, 80), compact: true }, workAreasRef.current,
+        const place = fitMovedMenu(custom, { w: rect.width || menu.offsetWidth || 224, h: Math.max(contentHeight, 80), compact: true }, workAreasRef.current,
           { w: window.innerWidth, h: window.innerHeight });
         menu.style.maxHeight = `${place.maxHeight}px`;
         menu.style.left = `${place.left}px`;
@@ -567,7 +701,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
       }
       const place = fitMenuToScreen(
         menuPos,
-        { w: rect.width, h: Math.max(rect.height, menu.scrollHeight), compact: true },
+        { w: rect.width, h: contentHeight, compact: true },
         workAreasRef.current,
         { w: window.innerWidth, h: window.innerHeight },
         menuAnchorRect,
@@ -582,6 +716,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
     const observer = typeof ResizeObserver !== 'undefined' && menuRef.current?.firstElementChild
       ? new ResizeObserver(fitMenu) : null;
     if (observer && menuRef.current) for (const child of Array.from(menuRef.current.children)) observer.observe(child);
+    if (observer && menuScrollRef.current?.firstElementChild) observer.observe(menuScrollRef.current.firstElementChild);
     return () => {
       window.removeEventListener('resize', fitMenu);
       observer?.disconnect();
@@ -847,6 +982,46 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
     if (!chosenId) return;
     playPropRef.current = { id: propId, petId: chosenId, nonce: (playPropRef.current?.nonce ?? 0) + 1 };
   }, []);
+  const orderActionFor = (type: 'bed' | 'prop', id: string): string | undefined => {
+    if (!selectedForOrder) return;
+    const entry = settings.pets.find(p => p.id === selectedForOrder);
+    const actor = actorsRef.current.get(selectedForOrder);
+    if (!entry || !actor || ['held', 'fall', 'hidden', 'social'].includes(actor.state.mode)) return;
+    const peers = Array.from(actorsRef.current.values()).filter(peer => peer !== actor);
+    if (type === 'bed') {
+      const bed = bedsRef.current.find(b => bedInstanceId(b) === id);
+      if (!bed || actor.state.inBedId === id || peers.some(peer =>
+        peer.state.inBedId === id || peer.state.hopTargetBedId === id || peer.state.goal?.bedId === id)) return;
+      return 'Sit on ' + BED_SPECS[bed.kind].label;
+    }
+    const prop = orderPropsRef.current.find(item => item.id === id);
+    const item = getPetItem(id);
+    if (!prop || !item || baseItemId(id) === DEV_TASK_DESK_ID || isUsageBloomPropId(id) || (isBoxPropId(id) && prop.boxClosed)) return;
+    const occupants = peers.filter(peer =>
+      (peer.state.propVisit?.id ?? peer.state.socialPropId ?? peer.state.inBedId ?? peer.state.hopTargetBedId) === id);
+    if (occupants.length >= (prop.behaviour === 'tunnel' ? settings.pets.length : prop.behaviour === 'pose' ? 2 : 1) ||
+        (prop.behaviour === 'tunnel' && occupants.some(peer => peer.state.mode === 'social'))) return;
+    if (prop.behaviour === 'perch') {
+      const hitWidth = getCatDimensions(settings.scale * (entry.size ?? 1), entry.kind).hitW;
+      if (prop.topItems?.length && perchSpot(prop, hitWidth) === null) return;
+    }
+    const prefix = { perch: 'Hop onto ', tunnel: 'Play in ', sniff: 'Sniff ', pose: 'Pose at ', admire: 'Look at ', camera: 'Use ' }[prop.behaviour];
+    return prefix + item.displayName;
+  };
+  const tryCompanionOrder = (type: 'bed' | 'prop', id: string, x: number, y: number): boolean => {
+    if (!selectedForOrder) return false;
+    const text = orderActionFor(type, id);
+    if (text) {
+      const nonce = (playPropRef.current?.nonce ?? 0) + 1;
+      playPropRef.current = { id, petId: selectedForOrder, nonce, ownerOrder: type };
+      pendingOrderRef.current = { petId: selectedForOrder, nonce, text, x, y, untilMs: performance.now() + 1000 };
+      setCommandPetId(null);
+      setCommandHover(null);
+    } else {
+      showCommandCue('No available action', x, y, false);
+    }
+    return true;
+  };
   const lastPropPlayNonceRef = React.useRef<number | null>(null);
   React.useEffect(() => {
     if (!requestedPropPlay) return;
@@ -1023,6 +1198,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
       const entries = settingsRef.current.pets;
       const bedInputs = toPetBedInputs(bedsRef.current, petScale);
       const propInputs = propsStageRef.current?.inputs(areasNow, petScale) ?? [];
+      orderPropsRef.current = propInputs;
       const paintThread = (thread: ThreadedToyHandle | null, output: ToyOutput) => {
         if (!thread) return;
         const area = monitorAt(output.x, output.y - 1, areasNow) ?? nearestWorkArea(output.x, output.y, areasNow);
@@ -1098,7 +1274,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
       if (force) previewClipRef.current = null;
       const social = stepPetSocial(socialRef.current, {
         pets: previous, settings: settingsRef.current, toy: sharedToy, toyOwnerId: toyOwnerRef.current,
-        props: propInputs, fullscreen: fullscreenRef.current, focusJustCompleted: completedPulse || timerCallId !== null, force,
+        props: propInputs, fullscreen: fullscreenRef.current, focusRunning: focusRunningRef.current, focusJustCompleted: completedPulse || timerCallId !== null, force,
       }, dtSeconds);
       socialRef.current = social.state;
       toyOwnerRef.current = social.toyOwnerId;
@@ -1177,11 +1353,21 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
         const deliveryCenterX = deliveryOrb ? deliveryOrb.x + deliveryOrb.w / 2 : 0;
         const deliveryArea = deliveryOrb ? (areasNow.length ? areasNow : windowAreaFallback())
           .find((wa) => deliveryCenterX >= wa.x && deliveryCenterX <= wa.x + wa.w) : undefined;
-        const deliveryTarget = mail.nonce !== null && mail.carrier === entry.id && deliveryOrb && deliveryArea &&
-          !focusRunningRef.current && !settingsRef.current.rested
-          ? { token: 'mail-' + mail.nonce, x: Math.max(deliveryArea.x + 36, Math.min(deliveryArea.x + deliveryArea.w - 36, deliveryCenterX)),
-              y: deliveryArea.y + deliveryArea.h, windowId: null, faceX: deliveryCenterX }
-          : null;
+        const canDeliver = mail.toy.nonce !== null && mail.carrier === entry.id &&
+          !focusRunningRef.current && !settingsRef.current.rested;
+        const deliveryTarget = !canDeliver ? null : mail.toy.phase === 'opening' && mail.point && performance.now() - mail.toy.at >= 2700
+          ? { token: 'mail-pickup-' + mail.toy.nonce, x: mail.point.x - 40, y: mail.point.y,
+              windowId: null, faceX: mail.point.x }
+          : mail.toy.phase === 'carrying' && deliveryOrb && deliveryArea
+            ? { token: 'mail-deliver-' + mail.toy.nonce, x: Math.max(deliveryArea.x + 36, Math.min(deliveryArea.x + deliveryArea.w - 36, deliveryCenterX)),
+                y: deliveryArea.y + deliveryArea.h, windowId: null, faceX: deliveryCenterX }
+            : null;
+        const pendingOrder = pendingOrderRef.current;
+        if (pendingOrder && pendingOrder.petId === entry.id && nowMs > pendingOrder.untilMs) {
+          pendingOrderRef.current = null;
+          if (playPropRef.current?.nonce === pendingOrder.nonce) playPropRef.current = { id: '', nonce: pendingOrder.nonce };
+          showCommandCue('No available action', pendingOrder.x, pendingOrder.y, false);
+        }
         const { state, output } = frozen && actor.output ? { state: actor.state, output: actor.output } : stepPetBrain(actor.state, {
           petId: entry.id, kind: entry.kind, others: previous.filter((peer) => peer.id !== entry.id), toyOwnerId: chosenExtraToy ? null : toyOwnerRef.current, social: social.directives[entry.id],
           approach: deliveryTarget ?? social.approaches[entry.id], watchPeerX: social.watch[entry.id],
@@ -1198,6 +1384,12 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
         }
         actor.state = state;
         actor.output = output;
+        const order = pendingOrderRef.current;
+        if (order && order.petId === entry.id && state.playPropNonce === order.nonce) {
+          pendingOrderRef.current = null;
+          const accepted = state.ownerOrderAcceptedNonce === order.nonce;
+          showCommandCue(accepted ? order.text : 'No available action', order.x, order.y, accepted);
+        }
         // Call-cursor badge: only outputs stepped this frame (a frozen preview pose reuses an old one).
         if (!frozen && output.shakeCall) callEvents.push({ petId: entry.id, signal: output.shakeCall });
         if (output.cameraTrigger) {
@@ -1267,6 +1459,10 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
           supportPitchDeg: bedSupport.rotationX ?? 0,
           supportRollDeg: bedSupport.rotationZ ?? 0,
         } : output;
+        const cue=workCues.current.get(entry.id);
+        const showWorkCue=cue && cue.until>nowMs && !frozen && !output.hidden && !focusRunningRef.current && !settingsRef.current.rested && !pointerEvents.length && state.mode==='ground_idle';
+        if (cue && cue.until<=nowMs) workCues.current.delete(entry.id);
+        if (showWorkCue) renderOutput={...renderOutput,clip:cue.clip,loop:false,yawMode:previewYawModeForClip(cue.clip)};
         const preview = previewClipRef.current;
         if (preview && !output.hidden && !pointerEvents.length && !focusRunningRef.current && state.mode !== 'held') {
           renderOutput = { ...renderOutput, clip: preview.clip, loop: preview.loop, yawMode: previewYawModeForClip(preview.clip) };
@@ -1276,10 +1472,10 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
             facing: 1, clip: frozen.clip, loop: false, previewTimeSec: frozen.seconds,
             yawMode: previewRef.current?.yaw ?? 'profile', lookYawDeg: 0, tiltDeg: 0, squash: 0, fx: [] };
         }
-        paintPetActor(actor, renderOutput, ownScale);
+        paintPetActor(actor, renderOutput, ownScale, entry.kind, areasNow);
         // SFX1: hand the rendered frame to the sound tracker (never throws; frozen preview poses stay silent).
         const timerCallOwnsSound = entry.id === timerCall?.id && state.mode === 'celebrate';
-        if (!frozen && !timerCallOwnsSound) sounds.observe(entry.id, entry.kind, renderOutput, dtSeconds);
+        if (!frozen && !showWorkCue && !timerCallOwnsSound) sounds.observe(entry.id, entry.kind, renderOutput, dtSeconds);
         if (!output.hidden) {
           actor.pushFx(renderOutput.fx);
           actor.renderer?.renderFrame(nowMs, renderOutput, dtSeconds, document.hidden);
@@ -1442,9 +1638,11 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   }, [menuPos, menuPage, menuObject, itemSection, wearEditor, editingFromInventory]);
 
   const openPetMenu = (id: string, x: number, y: number) => {
+    setCommandPetId(null);
+    setCommandHover(null);
     setOrbMenu(false);
     setMenuPetId(id);
-    setMenuPage('main');
+    setMenuPage(isStagePetId(id) ? 'task-stage' : 'main');
     setWearEditor(null);
     setMenuObject(null);
     setEditingFromInventory(false);
@@ -1657,7 +1855,14 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
       setMenuPetId(entry.id);
       setMenuPage('pet');
     } else setMenuPos(null);
+    return entry.id;
   };
+
+  const openAgentStage = () => { taskScene.activate(); setMenuObject(null); setMenuPage('task-stage'); };
+  const taskControls = (allowSpawn=false) => taskCompanionMode ? <TaskCompanionControls key={menuPetId} scene={taskScene} mode={taskCompanionMode}
+    preferred={menuPetId} pets={regularSettings.pets.map(p=>({id:p.id,label:petLabel(p.id)}))}
+    onSpawn={allowSpawn && settings.pets.length<MAX_DESK_PETS ? kind=>addPet(kind,true) : undefined}
+    spawnKinds={allowSpawn ? getAvailablePetKinds() : undefined}/> : null;
 
   const handleToyPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
@@ -1725,8 +1930,11 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
     setMenuPos(null);
     const bed = bedsRef.current.find((b) => bedInstanceId(b) === id);
     if (!bed) return;
-    bedDragRef.current = { id, kind: bed.kind, offX: bed.x - event.clientX, offY: bed.y - event.clientY };
-    setDraggingBed(true);
+    bedDragRef.current = {
+      id, kind: bed.kind, offX: bed.x - event.clientX, offY: bed.y - event.clientY,
+      x: event.clientX, y: event.clientY, ordering: Boolean(selectedForOrder), moved: false,
+    };
+    if (!selectedForOrder) setDraggingBed(true);
     try {
       event.currentTarget.setPointerCapture(event.pointerId);
     } catch {
@@ -1737,6 +1945,12 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
   const handleBedPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
     const drag = bedDragRef.current;
     if (!drag) return;
+    if (drag.ordering && !drag.moved) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 5) return;
+      drag.moved = true;
+      setCommandHover(null);
+      setDraggingBed(true);
+    }
     const x = event.clientX + drag.offX;
     const y = event.clientY + drag.offY;
     bedsRef.current = bedsRef.current.map((b) => (bedInstanceId(b) === drag.id ? { ...b, x, y } : b));
@@ -1747,6 +1961,11 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
     if (!drag) return;
     bedDragRef.current = null;
     setDraggingBed(false);
+    if (drag.ordering && !drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 5) {
+      try { event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* synthetic events */ }
+      if (event.type !== 'pointercancel') tryCompanionOrder('bed', drag.id, event.clientX, event.clientY);
+      return;
+    }
     const areas = workAreasRef.current.length > 0 ? workAreasRef.current : windowAreaFallback();
     const dragBed = bedsRef.current.find((b) => bedInstanceId(b) === drag.id);
     const dims = getBedDimensions(drag.kind, settingsRef.current.scale, dragBed?.size, dragBed?.rotation, dragBed?.rotationX, dragBed?.rotationZ);
@@ -1828,6 +2047,33 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
     if (menuPos) openObjectMenu(object, menuPos.x, menuPos.y, menuAnchorRect, true);
     setEditingFromInventory(true);
   };
+  const screenItemRows: PlacedItemRow[] = !menuPos || (menuPage !== 'main' && menuPage !== 'placed') ? [] : [
+    ...(settings.props ?? []).map(prop => {
+      const item = getPetItem(prop.id);
+      return {
+        key: 'prop-' + prop.id, name: item?.displayName ?? 'Furniture',
+        detail: prop.locked ? 'Furniture · Locked' : prop.on ? 'Furniture · Stacked' : 'Furniture',
+        thumbnail: item?.icon,
+        edit: () => editInventoryObject({type:'prop',id:prop.id}),
+        stow: () => updateSettings({ props: removeProp(settingsRef.current.props ?? [], prop.id,
+          workAreasRef.current.length ? workAreasRef.current : windowAreaFallback(), settingsRef.current.scale) }),
+      };
+    }),
+    ...placedBeds.map(bed => ({
+      key: 'bed-' + bedInstanceId(bed), name: BED_SPECS[bed.kind].label, detail: 'Bed',
+      thumbnail: bedSnapshots[bed.kind].back,
+      edit: () => editInventoryObject({type:'bed',id:bedInstanceId(bed),kind:bed.kind}),
+      stow: () => removeBed(bedInstanceId(bed)),
+    })),
+    ...[...(activeToy === 'none' ? [] : [{ uid: undefined, kind: activeToy, itemId: activeItemId }]), ...extraToys].map(toy => {
+      const item = getPetItem(toy.itemId ?? builtinToyItemId(toy.kind));
+      return { key: 'toy-' + (toy.uid ?? 'active'), name: item?.displayName ?? 'Toy', detail: toy.kind === 'treat' ? 'Food' : 'Toy',
+        thumbnail: item?.icon,
+        edit: () => editInventoryObject({type:'toy',uid:toy.uid}),
+        stow: () => toy.uid ? removeExtraToy(toy.uid) : stowActiveToy() };
+    }),
+
+  ];
   const bedRect = (b: PlacedBed) => {
     const live = bedsRef.current.find((x) => bedInstanceId(x) === bedInstanceId(b)) ?? b;
     const yaw = activeFineYaw?.type === 'bed' && activeFineYaw.id === bedInstanceId(b) ? activeFineYaw.rotation : live.rotation;
@@ -1850,6 +2096,16 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
           event.preventDefault();
         }
       }}
+      onPointerOver={selectedForOrder ? event => {
+        const node = (event.target as Element).closest('[data-pet-order-action]');
+        const action = node?.getAttribute('data-pet-order-action');
+        if (!action) return;
+        setCommandHover({ text: action, x: event.clientX, y: event.clientY });
+      } : undefined}
+      onPointerOut={selectedForOrder ? event => {
+        const node = (event.target as Element).closest('[data-pet-order-action]');
+        if (node && !(event.relatedTarget instanceof Node && node.contains(event.relatedTarget))) setCommandHover(null);
+      } : undefined}
       data-testid="desk-pet-layer"
       aria-hidden={hidden}
       className="pointer-events-none fixed inset-0 z-20 overflow-hidden"
@@ -1892,13 +2148,32 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
       {diagText ? (
         <div style={{ position: 'fixed', left: 6, bottom: 6, zIndex: 99, font: '11px monospace', padding: '2px 6px', background: 'var(--sk-surface-raised)', color: 'var(--sk-ink)', pointerEvents: 'none', display: 'block' }}>{diagText}</div>
       ) : null}
-      {draggingCarry || draggingToy || draggingBed || draggingProp ? <div className="deskorb-dragshield tauri-interactive" style={{ zIndex: 99999 }} /> : null}
+      {draggingCarry || draggingToy || draggingBed || draggingProp || mailScene.dragging ? <div className="deskorb-dragshield tauri-interactive" style={{ zIndex: 99999 }} /> : null}
 
+      {selectedForOrder && (
+        <div data-pet-order-instruction role="status"
+          className="pointer-events-none absolute left-1/2 top-3 z-[95] -translate-x-1/2 rounded-full bg-slate-900 px-3 py-1.5 text-xs font-semibold text-cyan-50 shadow-lg">
+          {petLabel(selectedForOrder)} selected · Choose an item · Esc to cancel
+        </div>
+      )}
+      {(commandCue || (selectedForOrder && commandHover)) && (() => {
+        const cue = (commandCue || commandHover)!;
+        return <div data-pet-order-cue={commandCue?.accepted ? 'accepted' : commandCue ? 'unavailable' : 'target'}
+          role={commandCue ? 'status' : undefined}
+          className="pointer-events-none fixed z-[96] max-w-[215px] -translate-y-full rounded-lg border border-cyan-100/40 bg-slate-900 px-2 py-1 text-xs font-semibold text-cyan-50 shadow"
+          style={{ left: Math.max(4, Math.min(cue.x + 12, window.innerWidth - 220)), top: Math.max(36, cue.y - 10) }}>
+          {commandCue?.accepted ? '✓ ' : ''}{cue.text}
+        </div>;
+      })()}
+      {mounted && !hidden && mailboxToy?.placed && mailScene.point &&
+        <MailboxToy phase={mailScene.toy.phase} point={mailScene.point} status={mailboxToy.status} demo={mailboxToy.demo}
+          onOpen={mailboxToy.open} onDrag={mailScene.setDragging} place={mailScene.place} />}
       {mounted ? <DeskPetProps ref={propsStageRef} placed={settings.props ?? []} scale={settings.scale} hidden={hidden}
         fineYaw={activeFineYaw?.type === 'prop' ? activeFineYaw : null}
-        save={savePlacedProps} onMenu={(id, x, y, rect) => openObjectMenu({ type: 'prop', id }, x, y, rect)} onDragging={setDraggingProp}
+        save={savePlacedProps} onMenu={(id, x, y, rect) => { setUsageBloomAnchor(null); openObjectMenu({ type: 'prop', id }, x, y, rect); }} onDragging={setDraggingProp}
         soundVolume={keycapSoundVolume}
         musicPlaying={audioState.musicPlaying}
+        onUsageBloomOpen={(display, id) => { setMenuPos(null); setUsageBloomAnchor(current => current?.id === id ? null : { ...display, id }); }}
         onBoomboxAction={handleBoomboxAction}
         onBoomboxOpen={(id, anchor) => {
           setMenuPos(null);
@@ -1907,7 +2182,16 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
         }}
         onCartCrash={(info) => { cartCrashRef.current = { ...info, nonce: (cartCrashRef.current?.nonce ?? 0) + 1 }; }}
         onCamera={(p) => { cameraRef.current = { id: p.id, x: p.x, y: p.y - getCatDimensions(settings.scale).hitH * .25, nonce: (cameraRef.current?.nonce ?? 0) + 1 }; }}
+        ordering={Boolean(selectedForOrder)} orderLabel={selectedForOrder ? id => orderActionFor('prop', id) : undefined}
+        onOrder={selectedForOrder ? (p, x, y) => tryCompanionOrder('prop', p.id, x, y) : undefined}
         onPlay={(p) => requestPropPlay(p.id, p)} /> : null}
+      {usageBloomAnchor && !hidden && <UsageBloomPanel key={usageBloomAnchor.id} source={usageBloomAnchor.source} anchor={usageBloomAnchor.rect} workAreas={workAreasRef.current} onClose={() => setUsageBloomAnchor(null)}
+        onContextMenu={event => {
+          event.preventDefault(); event.stopPropagation();
+          setUsageBloomAnchor(null);
+          const { id, rect } = usageBloomAnchor;
+          openObjectMenu({ type: 'prop', id }, event.clientX, event.clientY, new DOMRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top));
+        }} />}
       {radioMobile && !hidden ? (
         <RadioMobilePlayer anchorTop={radioMobile.anchor.top} audio={audioState} onAction={handleBoomboxAction}
           onAdd={() => boomboxFileInputRef.current?.click()}
@@ -1920,8 +2204,10 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
       ) : null}
       {/* Beds (pre-rendered images; drag to move, right-click for the menu) */}
       {!hidden
-        ? placedBeds.map((b) => (
-          <div
+        ? placedBeds.map((b) => {
+          const modelStatus = bedSnapshot(b).loadStatus;
+          const live = activeFineYaw?.type === 'bed' && activeFineYaw.id === bedInstanceId(b) && liveBedYawReady;
+          return <div
             key={`bed-${bedInstanceId(b)}`}
             ref={(el) => {
               const id = bedInstanceId(b);
@@ -1930,18 +2216,20 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
             }}
             data-testid={`deskpet-bed-${bedInstanceId(b)}`}
             data-bed-kind={b.kind}
+            data-bed-model={live ? 'ready' : modelStatus ?? 'ready'}
+            data-pet-order-action={orderActionFor('bed', bedInstanceId(b))}
             data-bed-id={bedInstanceId(b)}
             data-bed-rotation={activeFineYaw?.type === 'bed' && activeFineYaw.id === bedInstanceId(b) ? activeFineYaw.rotation : b.rotation ?? 0}
             aria-label={BED_SPECS[b.kind].label}
             className="pointer-events-none absolute left-0 top-0 touch-none select-none"
-            style={{ ...bedRect(b), cursor: draggingBed ? 'grabbing' : 'grab' }}
+            style={{ ...bedRect(b), cursor: draggingBed ? 'grabbing' : orderActionFor('bed', bedInstanceId(b)) ? 'crosshair' : 'grab' }}
             onPointerDown={(e) => handleBedPointerDown(e, bedInstanceId(b))}
             onPointerMove={handleBedPointerMove}
             onPointerUp={handleBedPointerUp}
             onPointerCancel={handleBedPointerUp}
             onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); openObjectMenu({ type: 'bed', kind: b.kind, id: bedInstanceId(b) }, e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()); }}
           >
-            <span aria-hidden="true" data-pet-bed-hit className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none" style={{ inset: "5% 4% 6%" }} />
+            <span aria-hidden="true" data-pet-bed-hit className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none" {...bodyHitProps(b.kind === 'unity-room-bed' ? 'bed-room' : 'bed-rim', { inset: '5% 4% 6%' })} />
             <img
               src={bedSnapshot(b).back}
               alt=""
@@ -1953,8 +2241,17 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
               <PlacedItemLiveYaw item={{ type: 'bed', kind: b.kind }} rotation={activeFineYaw.rotation} rotationX={b.rotationX} rotationZ={b.rotationZ}
                 onReady={setLiveBedYawReady} frontCanvas={bedYawFrontCanvas} />
             ) : null}
-          </div>
-        ))
+            {!live && modelStatus && <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center">
+              <div className="flex max-w-[calc(100vw-24px)] items-center gap-1 rounded-lg border border-slate-500 bg-slate-950/95 px-2 py-1 text-[11px] leading-snug text-white shadow-lg" onPointerDown={e => e.stopPropagation()}>
+                <span role="status" className="flex items-center gap-1 whitespace-nowrap">
+                  {modelStatus === 'loading' && <span aria-hidden="true" className="h-3 w-3 rounded-full border-2 border-slate-500 border-t-sky-200 motion-safe:animate-spin" />}
+                  {modelStatus === 'loading' ? 'Loading model…' : modelStatus === 'failed' ? 'Model didn’t load' : '3D preview unavailable'}
+                </span>
+                {modelStatus !== 'loading' && <button type="button" className="deskorb-interactive tauri-interactive pointer-events-auto min-h-6 rounded px-1 font-semibold text-sky-200 underline" aria-label={'Retry model for ' + BED_SPECS[b.kind].label} onClick={e => { e.stopPropagation(); retryBed(b); }}>Retry</button>}
+              </div>
+            </div>}
+          </div>;
+        })
         : null}
 
       {/* Active toy DOM sprite (single pre-rendered transparent image, zero per-frame WebGL) */}
@@ -1987,7 +2284,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
           onLostPointerCapture={toyInteractive ? (event) => finishToyPointer(event, 'cancel') : undefined}
           onContextMenu={toyInteractive ? (e) => { e.preventDefault(); e.stopPropagation(); openObjectMenu({ type: 'toy' }, e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()); } : undefined}
         >
-          {toyInteractive && <span aria-hidden="true" data-pet-toy-hit className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none" style={{ inset: toyHitInsets(activeToy, activeItemId) }} />}
+          {toyInteractive && <span aria-hidden="true" data-pet-toy-hit className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none" {...bodyHitProps(toyBodyHitShape(activeToy, activeItemId), { inset: toyHitInsets(activeToy, activeItemId) })} />}
           {activeThreadStyle ? (
             <ThreadedToy ref={toyThreadRef} style={activeThreadStyle} kind={activeToy} itemId={activeItemId} />
           ) : activeItemId?.startsWith('workshop-') ? (
@@ -2043,7 +2340,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
             onLostPointerCapture={ex.interactive ? (e) => { enqueueExtra('cancel', e); } : undefined}
             onContextMenu={ex.interactive ? (e) => { e.preventDefault(); e.stopPropagation(); openObjectMenu({ type: 'toy', uid: ex.uid }, e.clientX, e.clientY, e.currentTarget.getBoundingClientRect()); } : undefined}
           >
-            {ex.interactive && <span aria-hidden="true" data-pet-toy-hit className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none" style={{ inset: toyHitInsets(ex.kind, ex.itemId) }} />}
+            {ex.interactive && <span aria-hidden="true" data-pet-toy-hit className="deskorb-interactive tauri-interactive pointer-events-auto absolute touch-none" {...bodyHitProps(toyBodyHitShape(ex.kind, ex.itemId), { inset: toyHitInsets(ex.kind, ex.itemId) })} />}
             {threadStyle ? (
               <ThreadedToy ref={(el) => { entry.thread = el; }} style={threadStyle} kind={ex.kind} itemId={ex.itemId} />
             ) : ex.itemId?.startsWith('workshop-') ? (
@@ -2064,8 +2361,16 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
 
       {settings.pets.map((entry) => <DeskPetActor key={entry.id} actor={actorsRef.current.get(entry.id)!}
         fitPetId={onOpenTimerOptions ? entry.id : undefined}
-        carryingMail={entry.id === mailCarrier && !focusRunning && !settings.rested}
-        entry={entry} frame={!!preview?.frame} label={petLabel(entry.id)} scale={settings.scale * (entry.size ?? 1)} brightness={settings.brightness} hidden={hidden} onMenu={openPetMenu} onInteract={() => setMenuPos(null)} />)}
+        carryingMail={entry.id === mailCarrier && mailScene.toy.phase === 'carrying' && !focusRunning && !settings.rested}
+        workSignal={taskCompanionMode && !focusRunning && !settings.rested && workRole(entry.id)
+          ? <TaskWorkSignal key={taskCompanionPhase(workRole(entry.id)?.task,workRole(entry.id)?.stale??taskScene.stale,taskCompanionMode==='demo')} phase={taskCompanionPhase(workRole(entry.id)?.task,workRole(entry.id)?.stale??taskScene.stale,taskCompanionMode==='demo')} sample={taskCompanionMode==='demo'} difficulty={workRole(entry.id)?.difficulty} agent={workRole(entry.id)?.agent} workers={workRole(entry.id)?.workers} /> : null}
+        entry={entry} frame={!!preview?.frame} label={petLabel(entry.id)} scale={settings.scale * (entry.size ?? 1)} brightness={settings.brightness} hidden={hidden} onMenu={openPetMenu}
+        onSelectForOrder={ordersAvailable && !isStagePetId(entry.id) ? () => {
+          setCommandHover(null);
+          setCommandCue(null);
+          setCommandPetId(current => current === entry.id ? null : entry.id);
+        } : undefined}
+        onInteract={() => { const closed = ordersAvailable && menuPos !== null; setMenuPos(null); return closed; }} />)}
 
       {/* Front rim of the bed she is in, drawn over her so she sits inside it */}
       {!hidden
@@ -2097,15 +2402,16 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
       {menuPos && (!hidden || orbMenuVisible) ? (
         <div
           data-deskpet-menu="true"
+          data-deskpet-orb-menu={orbMenu ? "true" : undefined}
           data-deskpet-menu-page={menuObject ? 'item' : menuPage}
           ref={menuRef}
           role="menu"
-          aria-label={menuObject ? 'Item options' : menuPage === 'add-pet' ? 'Add a pet' : menuPage === 'main' ? (orbMenu ? 'Companion menu' : 'Main Menu') : `${petLabel(menuEntry.id)} options`}
-          className="deskorb-interactive tauri-interactive pointer-events-auto absolute min-w-52 rounded-xl border border-[var(--sk-border)] bg-[var(--sk-surface)] p-1.5 text-xs text-[var(--sk-ink)] shadow-lg"
+          aria-label={menuObject ? 'Item options' : menuPage === 'add-pet' ? 'Add a pet' : menuPage === 'task-stage' ? 'Agent Stage' : menuPage === 'main' ? (orbMenu ? 'Companion menu' : 'Main Menu') : `${petLabel(menuEntry.id)} options`}
+          className="deskorb-interactive tauri-interactive pointer-events-auto absolute flex min-w-0 flex-col overflow-hidden rounded-xl border border-[var(--sk-border)] bg-[var(--sk-surface)] p-1.5 text-xs text-[var(--sk-ink)] shadow-lg"
           style={{
             zIndex: 200000,
             ...(() => {
-              const menuW = !menuObject && (menuPage === 'shop' || menuPage === 'inventory')
+              const menuW = !menuObject && menuPage === 'task-stage' ? Math.min(330, window.innerWidth - 16) : !menuObject && (menuPage === 'shop' || menuPage === 'inventory' || menuPage === 'placed')
                 ? 380
                 : !menuObject && menuPage === 'wear'
                   ? 320
@@ -2127,20 +2433,17 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
               return { left: place.left, top: place.top, maxHeight: place.maxHeight, width: menuW };
             })(),
             maxWidth: 'calc(100vw - 16px)',
-            overflowY: 'auto',
-            overscrollBehaviorY: 'contain',
-            scrollbarWidth: 'thin',
-            scrollbarColor: 'var(--sk-border) transparent',
           }}
         >
           {/* Draggable header strip so users can reposition any menu away from edited items */}
+          <div data-deskpet-menu-header="true" className="relative shrink-0 mb-1.5 border-b border-[var(--sk-border)] pb-1">
           <div
             data-deskpet-menu-drag="true"
             role="button"
             tabIndex={0}
             aria-label="Move menu"
             title="Drag or use arrow keys to move menu"
-            className="sticky -top-1.5 z-10 mb-1 flex min-h-7 touch-none select-none cursor-grab items-center justify-center gap-2 rounded-md bg-[var(--sk-surface)] text-[11px] text-[var(--sk-ink-soft)] hover:bg-[var(--sk-surface-raised)] active:cursor-grabbing"
+            className="flex w-full min-w-0 touch-none select-none cursor-grab flex-col items-start px-2 text-sm text-[var(--sk-ink-soft)] active:cursor-grabbing"
             onPointerDown={(e) => {
               if (e.button !== 0 || !menuRef.current) return;
               e.stopPropagation();
@@ -2191,9 +2494,19 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
               setMenuCustomPos({ left: place.left, top: place.top });
             }}
           >
-            <span aria-hidden="true">⠿</span>
-            Move menu
+            <span aria-hidden="true" data-deskpet-grip="true" style={{ display: 'grid', placeItems: 'center', width: '100%', height: 15 }}>
+              <span style={{ width: '78%', height: 3, borderRadius: 999, background: 'var(--sk-ink-soft)', opacity: 0.55 }} />
+            </span>
+            <span className="flex min-h-10 max-w-full items-center truncate pr-12 font-semibold text-[var(--sk-ink)]">{menuObject ? 'Item menu' : menuPage==='task-stage' ? 'Agent Stage' : 'Main Menu'}</span>
           </div>
+          <button type="button" role="menuitem" aria-label="Close Companion menu" title="Close menu"
+            onClick={() => setMenuPos(null)}
+            className="absolute bottom-1 right-0 grid h-11 w-11 place-items-center rounded-lg text-[var(--sk-ink-soft)] hover:bg-[var(--sk-surface-raised)]">
+            <X size={19} aria-hidden="true" />
+          </button>
+          </div>
+          <div ref={menuScrollRef} data-deskpet-menu-scroll className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain" style={{contain:'paint', scrollbarWidth:'thin',scrollbarColor:'var(--sk-border) transparent'}}>
+          <div>
           {/* N1: her energy and tummy, shown gently (refreshed each second while the menu is open). */}
           {needsEnabled(settings) && !menuObject && menuPage === (orbMenu ? 'pet' : 'main') ? (() => {
             const st = actorsRef.current.get(menuEntry.id)?.state;
@@ -2213,7 +2526,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
               </div>)}
             </div>;
           })() : null}
-          {editingFromInventory && menuObject ? <MenuBack title="Inventory" onClick={() => {
+          {editingFromInventory && menuObject ? <MenuBack title={menuPage === 'placed' ? 'Placed Items' : 'Inventory'} onClick={() => {
             setMenuObject(null);
             setEditingFromInventory(false);
           }} /> : null}
@@ -2244,7 +2557,8 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
                   onClick={() => {
                     if (menuObject.uid) removeExtraToy(menuObject.uid);
                     else stowActiveToy();
-                    setMenuPos(null);
+                    if (menuPage === 'placed') { setMenuObject(null); setEditingFromInventory(false); }
+                    else setMenuPos(null);
                   }}>Put away</button>
               </>;
             }
@@ -2281,8 +2595,15 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
               <div className="mb-1 border-b border-[var(--sk-border)] px-2.5 pb-1 pt-0.5 font-semibold">{name}</div>
               {placedProp && baseItemId(placedProp.id) === DEV_TASK_DESK_ID ? <>
                 {taskDeskAddon ?? <p className="px-2.5 py-1 text-xs">Open the Windows Desktop Dev app to connect Agent Companions.</p>}
+                {agentStageMode && <MenuNav art="placed" label="Agent Stage" hint="Map agents and auto-spawn" onClick={openAgentStage} />}{taskControls(true)}
                 <p className="px-2.5 py-1 text-xs opacity-70">Drag the desk to move it. Right-click it for Task Desk.</p>
               </> : null}
+              {prop && isUsageBloomPropId(prop.id) && <>
+                <MenuDisclosure label="Appearance" open={itemSection === 'bloom'} onToggle={() => setItemSection(itemSection === 'bloom' ? null : 'bloom')}>
+                  <UsageBloomStyleControls key={prop.id} id={prop.id} />
+                </MenuDisclosure>
+                {taskDeskAddon}
+              </>}
               {isHolidayTree && prop ? (
                 <MenuDisclosure label="Decorations" open={itemSection === 'tree'} onToggle={() => setItemSection(itemSection === 'tree' ? null : 'tree')}>
                 <DeskPetTreeDecorPanel
@@ -2663,18 +2984,27 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
                   <button type="button" role="menuitem" className="block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-[var(--sk-surface-raised)]"
                     onClick={() => {
                       removeBed(bedInstanceId(placedBed ?? bedCopies[0]));
-                      if (!editingFromInventory) setMenuPos(null);
+                      if (menuPage === 'placed') { setMenuObject(null); setEditingFromInventory(false); }
+                      else if (!editingFromInventory) setMenuPos(null);
                     }}>Put away</button>
                 ) : bedCopies.length > 1 ? <p className="px-2.5 py-1 text-xs opacity-70">Drag a bed to move it. Right-click it to resize or put it away.</p> : null}
               </> : <button type="button" role="menuitem" className="block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-[var(--sk-surface-raised)]"
                 onClick={() => {
                   if (placedProp) updateSettings({ props: removeProp(settings.props ?? [], placedProp.id, workAreasRef.current.length ? workAreasRef.current : windowAreaFallback(), settings.scale) });
                   else { const item = getPetItem(prop!.id); if (item) useInventoryItem(item, true); }
-                  if (!editingFromInventory) setMenuPos(null);
+                  if (menuPage === 'placed') { setMenuObject(null); setEditingFromInventory(false); }
+                      else if (!editingFromInventory) setMenuPos(null);
                 }}>{placedProp ? 'Put away' : 'Place in world'}</button>}
             </>;
           })() : null}
+          {!menuObject && menuPage === 'task-stage' && agentStageMode && <>
+            <MenuBack title="Main Menu" onClick={()=>setMenuPage('main')} />
+            <TaskAgentStage scene={taskScene} mode={agentStageMode} stage={agentStage} rows={rosterRows}
+              onScreen={stageCast.inScene} kinds={getAvailablePetKinds()} enablePets={()=>{if(!settings.enabled)updateSettings({enabled:true});}} />
+            {taskControls(true)}
+          </>}
           {!menuObject && menuPage === 'main' ? <>
+          {agentStageMode && <MenuNav art="placed" label="Agent Stage" hint="Task Desk overview" onClick={openAgentStage} />}
           {!orbMenu ? <div className="mx-2 mb-1 border-b border-[var(--sk-border)] py-2 font-semibold">Main Menu</div> : null}
           {showCreatorPackOnMainMenu && onOpenCreatorPacks && <button type="button" role="menuitem" aria-haspopup="dialog"
             className="mb-1 flex min-h-10 w-full items-center gap-2 rounded-lg border border-[var(--sk-border)] px-2.5 text-left font-semibold text-[var(--sk-accent)] hover:bg-[var(--sk-surface-raised)]"
@@ -2683,15 +3013,6 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
             <span>{creatorPackLabel}</span>
           </button>}
           {orbMenu ? <div className="mb-1.5 border-b border-[var(--sk-border)] px-2 pb-2">
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 font-semibold">
-                <PawPrint size={17} aria-hidden="true" /> Main Menu
-              </div>
-              <button type="button" role="menuitem" aria-label="Close Companion menu" onClick={() => setMenuPos(null)}
-                className="grid h-8 w-8 place-items-center rounded-lg text-[var(--sk-ink-soft)] hover:bg-[var(--sk-surface-raised)]">
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
             {taskDeskAddon}
             {mailboxAddon}
             {settings.enabled ? <>
@@ -2702,7 +3023,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
               </button>
               <div className="mb-1.5 text-[11px] font-medium text-[var(--sk-ink-soft)]">Choose a pet to edit</div>
               <div className="grid gap-1.5">
-                {settings.pets.map((pet) => <button key={pet.id} type="button" role="menuitem" data-orb-pet-option
+                {regularSettings.pets.map((pet) => <button key={pet.id} type="button" role="menuitem" data-orb-pet-option
                   aria-label={`Edit ${petLabel(pet.id)}`} onClick={() => {
                     setMenuPetId(pet.id);
                     setWearEditor(null);
@@ -2743,16 +3064,14 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
           {process.env.NODE_ENV === 'development' && <button type="button" role="menuitemcheckbox" aria-checked={calibration}
             className="block w-full rounded-lg px-2.5 py-1.5 text-left hover:bg-[var(--sk-surface-raised)]"
             onClick={() => { setSizeCalibration(!calibration); setSizeCalibrationNotice(''); setMenuPos(null); }}>Item size calibration</button>}
-          <MenuNav icon="beds" label="Inventory" onClick={() => setMenuPage('inventory')} />
-          <MenuNav icon="beds" label="Item shop" onClick={() => setMenuPage('shop')} />
-          <button
-            type="button"
-            role="menuitem"
-            aria-haspopup="dialog"
-            data-ui="pet-nav"
-            data-icon="settings"
-            className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-[var(--sk-surface-raised)]"
-            onClick={() => {
+          {getPetItem(DEV_USAGE_BLOOM_ID) && <MenuNav art="placed" label="Place Usage Bloom (Dev)" hint="AI subscription desk toy" onClick={() => {
+            const device = getPetItem(DEV_USAGE_BLOOM_ID);
+            if (device) useInventoryItem(device);
+          }} />}
+          <MenuNav art="inventory" label="Inventory" onClick={() => setMenuPage('inventory')} />
+          <MenuNav art="placed" label="Placed Items" hint={screenItemRows.length ? screenItemRows.length + ' on screen' : undefined} onClick={() => setMenuPage('placed')} />
+          <MenuNav art="shop" label="Item shop" onClick={() => setMenuPage('shop')} />
+          <MenuNav art="studio" label="Workshop Studio" hint="3D preview & wear fit" popup="dialog" onClick={() => {
               const wornId =
                 menuEntry.wear?.head ??
                 menuEntry.wear?.neck ??
@@ -2761,14 +3080,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
                 null;
               setWorkshopState({ kind: menuEntry.kind, itemId: wornId, petId: !orbMenu && onOpenTimerOptions ? menuEntry.id : undefined });
               setMenuPos(null);
-            }}
-          >
-            <span className="flex flex-col">
-              <span>Workshop Studio</span>
-              <span className="text-[10px] text-[var(--sk-ink-soft)]">3D preview &amp; wear fit</span>
-            </span>
-            <span aria-hidden="true" className="text-[var(--sk-ink-soft)]">›</span>
-          </button>
+            }} />
           <MenuNav icon="settings" label="Settings" onClick={() => setMenuPage('settings')} />
           </> : null}
           {orbMenu && onOpenTimerOptions ? <div className="mt-1 border-t border-[var(--sk-border)] pt-1">
@@ -2780,15 +3092,31 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
             </button>
           </div> : null}
           </> : null}
+          {!menuObject && menuPage === 'placed' ? <>
+            <MenuBack title="Placed Items" onClick={() => setMenuPage('main')} />
+            <PlacedItemsMenu rows={screenItemRows} openInventory={() => setMenuPage('inventory')} clearAll={() => {
+              stowActiveToy();
+              extraToysRef.current = [];
+              setExtraToys([]);
+              setToySizes({});
+              bedsRef.current = [];
+              updateSettings({ beds: [], props: [] });
+            }} />
+          </> : null}
           {(!menuObject || editingFromInventory) && (menuPage === 'inventory' || menuPage === 'shop') ? <div hidden={Boolean(menuObject)}>
             <MenuBack title={menuPage === 'shop' ? 'Item shop' : 'Inventory'} onClick={() => setMenuPage('main')} />
-            <DeskPetInventoryMenu key={menuPage} page={menuPage} inventory={inventory} use={useInventoryItem}
+            <DeskPetInventoryMenu key={menuPage} page={menuPage} inventory={inventory} targetKind={menuEntry.kind} use={useInventoryItem}
               beds={menuPage === 'inventory' ? <div className="grid grid-cols-2 gap-1.5" aria-label="Beds">
                 {getPetItem(DEV_TASK_DESK_ID) && <button type="button" role="menuitem" data-ui="pet-nav"
                   className="col-span-2 flex min-h-10 items-center gap-2 rounded-lg border border-[var(--sk-border)] px-2.5 text-left hover:bg-[var(--sk-surface-raised)]"
                   onClick={() => { const desk = getPetItem(DEV_TASK_DESK_ID); if (desk) useInventoryItem(desk); }}>
                   <img src={getPetItem(DEV_TASK_DESK_ID)?.icon} alt="" className="h-8 w-10" />
                   <span>Place Task Desk</span>
+                </button>}
+                {getPetItem(DEV_USAGE_BLOOM_ID) && <button type="button" role="menuitem" data-ui="pet-nav"
+                  className="col-span-2 flex min-h-10 items-center gap-2 rounded-lg border border-[var(--sk-border)] px-2.5 text-left hover:bg-[var(--sk-surface-raised)]"
+                  onClick={() => { const device = getPetItem(DEV_USAGE_BLOOM_ID); if (device) useInventoryItem(device); }}>
+                  Place Usage Bloom <small>(Dev)</small>
                 </button>}
                 {BED_KINDS.map(kind => <button key={kind} type="button" role="menuitem" data-ui="pet-nav"
                   className="flex flex-col items-center rounded-lg border border-[var(--sk-border)] p-1.5 hover:bg-[var(--sk-surface-raised)]"
@@ -2858,11 +3186,12 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
           </> : null}
           {!menuObject && menuPage === 'pet' ? <>
             <MenuBack title={petLabel(menuEntry.id)} onClick={() => setMenuPage('main')} />
+            {taskControls()}
             <SizeSlider label={petLabel(menuEntry.id) + ' size'} value={menuEntry.size ?? 1}
               onChange={(size) => updateSettings({ pets: settings.pets.map((pet) => pet.id === menuEntry.id ? { ...pet, size } : pet) })} />
             <MenuNav icon="pet" label="Change pet" hint={getPetKind(menuEntry.kind).label} onClick={() => setMenuPage('pet-kind')} />
-            <MenuNav icon="settings" label="Wear & style" hint="Clothes, colors, fit" onClick={() => setMenuPage('wear')} />
-            <MenuNav icon="pet" label="Add a pet" hint={settings.pets.length + ' of ' + MAX_DESK_PETS + ' spots used'} onClick={() => setMenuPage('add-pet')} />
+            <MenuNav art="wear" label="Wear & style" hint="Clothes, colors, fit" onClick={() => setMenuPage('wear')} />
+            <MenuNav art="add-pet" label="Add a pet" hint={settings.pets.length + ' of ' + MAX_DESK_PETS + ' spots used'} onClick={() => setMenuPage('add-pet')} />
             {settings.pets.length > 1 ? <button type="button" role="menuitem"
               className="mt-1 block min-h-8 w-full rounded-lg px-2.5 py-1.5 text-left text-[var(--sk-ink-soft)] hover:bg-[var(--sk-surface-raised)]"
               onClick={() => { updateSettings({ pets: settings.pets.filter((pet) => pet.id !== menuEntry.id) }); setMenuPos(null); }}>
@@ -2890,7 +3219,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
           </> : null}
           {!menuObject && menuPage === 'wear' ? <>
             <MenuBack title="Wear & style" onClick={() => setMenuPage('pet')} />
-            {getAvailablePetItems().filter(item => item.group === 'wear' && supportsPetItem(item, 'desktop')).map((item) => {
+            {getAvailablePetItems().filter(item => item.group === 'wear' && supportsPetItem(item, 'desktop') && canWearPetItem(menuEntry.kind, item.id)).map((item) => {
               const slot = item.behaviour as WearSlot;
               const selected = menuEntry.wear?.[slot] === item.id;
               const wearStyle = menuEntry.wearStyles?.[slot];
@@ -2922,6 +3251,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
                     <button
                       type="button"
                       title={`Adjust ${item.displayName} fit`}
+                      aria-label={`Adjust ${item.displayName} fit`}
                       aria-expanded={fitting}
                       className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${fitting ? 'bg-[var(--sk-accent)] text-white' : 'text-[var(--sk-accent)] hover:bg-[var(--sk-surface-raised)]'}`}
                       onClick={(e) => {
@@ -2929,12 +3259,13 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
                         setWearEditor(fitting ? null : { itemId: item.id, mode: 'fit' });
                       }}
                     >
-                      Fit
+                      Adjust fit
                     </button>
                   ) : null}
                 </div>
                 {fitting ? (
                   <DeskPetWearFitPanel
+                    revealOnOpen
                     kind={menuEntry.kind}
                     petId={onOpenTimerOptions ? menuEntry.id : undefined}
                     petLabel={petLabel(menuEntry.id)}
@@ -3053,7 +3384,7 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
               updateSettings({ quiet: !settings.quiet });
             }}
           >
-            <span>Quiet mode</span>
+            <span>Quiet mode<span className="block text-[11px] opacity-80">Softer sounds and less roaming</span></span>
             <span data-ui="pet-toggle" data-on={settings.quiet ? 'true' : 'false'} className="font-semibold text-[var(--sk-accent)]">
               {settings.quiet ? 'On' : 'Off'}
             </span>
@@ -3150,6 +3481,8 @@ export const DeskPetLayer: React.FC<DeskPetLayerProps> = ({
           {!orbMenu && !menuObject && menuPage === 'main' ? <p className="mt-1 border-t border-[var(--sk-border)] px-2.5 pt-1.5 pb-0.5 text-[11px] leading-snug opacity-70">
             Shake your mouse side to side where you want your pet to come. A paw marks the spot. Right-click a toy or item for its options.
           </p> : null}
+          </div>
+          </div>
         </div>
       ) : null}
       {placementWorkshop && !hidden ? (
@@ -3366,10 +3699,11 @@ function MenuDisclosure({ label, open, onToggle, children }: { label: string; op
   </div>;
 }
 
-function MenuNav({ icon, label, hint, onClick }: { icon?: string; label: string; hint?: string; onClick: () => void }) {
-  return <button type="button" role="menuitem" aria-haspopup="menu" onClick={onClick} data-ui="pet-nav" data-icon={icon}
+function MenuNav({ icon, art, label, hint, onClick, popup = 'menu' }: { icon?: string; art?: MenuArtKind; label: string; hint?: string; onClick: () => void; popup?: 'menu' | 'dialog' }) {
+  return <button type="button" role="menuitem" aria-haspopup={popup} onClick={onClick} data-ui="pet-nav" data-icon={icon} data-menu-art={art}
     className="flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left hover:bg-[var(--sk-surface-raised)]">
-    <span className="flex flex-col"><span>{label}</span>{hint ? <span className="text-[10px] text-[var(--sk-ink-soft)]">{hint}</span> : null}</span>
+    {art ? <CompanionMenuArt kind={art} /> : null}
+    <span className={art ? 'flex min-w-0 flex-1 flex-col' : 'flex flex-col'}><span>{label}</span>{hint ? <span className="text-[10px] text-[var(--sk-ink-soft)]">{hint}</span> : null}</span>
     <span aria-hidden="true" className="text-[var(--sk-ink-soft)]">›</span>
   </button>;
 }

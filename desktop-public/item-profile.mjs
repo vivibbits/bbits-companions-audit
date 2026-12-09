@@ -65,6 +65,8 @@ export async function createItemProfile(root, itemIds, itemSizes = {}) {
   const wearFit = JSON.parse(await readFile(resolve(root, 'public/pets/items/wear-fit.json'), 'utf8'));
   const filteredManifest = structuredClone(itemManifest);
   const filteredWearFit = structuredClone(wearFit);
+  // The adult Vivi rig and private desktop fits do not belong in export profiles.
+  if (filteredWearFit.fits) delete filteredWearFit.fits['creator-lifequest-vivi'];
   filteredManifest.items = Object.fromEntries(Object.entries(itemManifest.items).filter(([id]) => selectedSet.has(id)));
   for (const table of Object.values(filteredWearFit.fits ?? {})) {
     for (const id of Object.keys(table)) if (!selectedSet.has(id)) delete table[id];

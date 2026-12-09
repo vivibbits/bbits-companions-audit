@@ -1,5 +1,6 @@
 import type { PetPropInput } from './placedProps';
-import { isBoxPropId, isCartPropId, isPlacePropId } from './petItems';
+import { chooseAmbientProp, chooseAmbientX, distributeEmptyProps } from './petSpaceChoices';
+import { isBoxPropId, isCartPropId, isPlacePropId, isUsageBloomPropId } from './petItems';
 import {
   buildDropPlayBeats,
   buildPropPlayBeats,
@@ -238,6 +239,8 @@ const GOAL_TIMEOUT_SEC = 30;
 const WINDOW_REACT_COOLDOWN_SEC = 6;
 /** After a bed visit (or a failed trip to one) she leaves the beds alone this long. */
 const BED_VISIT_COOLDOWN_SEC = 90;
+const PROP_TRAVEL_STALL_SEC = 2.5;
+const PROP_FAILED_VISIT_COOLDOWN_SEC = 30;
 /** Chance, when she picks something new to do while idle, that she goes to sit in a bed. */
 const BED_SIT_CHANCE = 0.14;
 
@@ -345,6 +348,7 @@ export interface PetPeerSnapshot {
   mode: PetModeState;
   bedId: string | null;
   propId?: string | null;
+  ambientDestination?: { x: number; y: number };
   hitW: number;
   hitH: number;
   /** N1: full, leaving the food that is out (not a candidate for the food lease). Absent = false. */
@@ -385,7 +389,7 @@ export interface PetBrainInput {
   nowMs?: number;
   camera?: { id: string; nonce: number; x: number; y: number; sourcePetId?: string } | null;
   /** Owner click or preview trigger asking a pet to come play with a placed prop now. */
-  playProp?: { id: string; petId?: string; nonce: number } | null;
+  playProp?: { id: string; petId?: string; nonce: number; ownerOrder?: 'bed' | 'prop' } | null;
   /** Something nearby fell (a pet knocked an item off): pets within 400 px (scaled) turn to look. */
   lookAt?: { nonce: number; x: number; y: number; sourcePetId?: string } | null;
   /**
@@ -444,6 +448,7 @@ export interface PetBrainState {
   cameraNonce?: number;
   lookAtNonce?: number;
   playPropNonce?: number;
+  ownerOrderAcceptedNonce?: number;
   cartCrashNonce?: number;
   lastMushroomNapSec?: number;
   /** Owner drop in progress (BRIEF-I5 s7): her anchor y when released. Only set while items are placed. */
@@ -1896,7 +1901,9 @@ function buildOutput(
     : visit
       ? (visit.clip === 'walk' || visit.clip === 'trot' || visit.clip === 'run' || visit.clip === 'idle' || visit.clip === 'eat')
       : false;
-  const { clip, loop, yawMode } = visit ? { clip: visit.clip, loop: visitLoop, yawMode: visit.yaw } : resolved;
+  const { clip, loop, yawMode } = visit?.waitingForLid
+    ? { clip: 'idle' as const, loop: true, yawMode: 'three_quarter' as const }
+    : visit ? { clip: visit.clip, loop: visitLoop, yawMode: visit.yaw } : resolved;
   const socialInPropId = state.mode === 'social' && state.socialAction && 'inPropId' in state.socialAction
     ? state.socialAction.inPropId ?? null
     : null;
@@ -1919,7 +1926,7 @@ function buildOutput(
     socialClipToken: state.mode === 'social'
       ? state.socialToken
       : visit
-        ? `${visit.id}:${visit.beat}`
+        ? `${visit.id}:${visit.beat}${visit.waitingForLid ? ":lid" : ""}`
         : undefined,
     interactiveRect: hidden ? ZERO_RECT : computeInteractiveRect(state.x, state.y, dims),
     hidden,
@@ -2505,7 +2512,37 @@ function cancelPropVisit(state: PetBrainState, areas?: readonly WorkAreaRect[], 
   }
 }
 
+/** A failed visit must not leave the pet midair, off-screen or immediately trying that same prop again. */
+function recoverPropVisit(state: PetBrainState, input: PetBrainInput, areas: readonly WorkAreaRect[], dims: CatDimensions): void {
+  const id = state.propVisit?.id;
+  if (!id) return;
+  state.propCooldowns = { ...state.propCooldowns,
+    [id]: Math.max(state.propCooldowns?.[id] ?? 0, state.time + PROP_FAILED_VISIT_COOLDOWN_SEC) };
+  state.dropFromY = undefined;
+  const area = monitorAt(state.x, state.y, areas) ?? nearestWorkArea(state.x, state.y, areas);
+  const margin = effectiveGroundMargin(area, dims);
+  const floor = area.y + area.h;
+  state.x = clamp(state.x, area.x + margin, area.x + area.w - margin);
+  state.y = clamp(state.y, area.y, floor);
+  const airborne = state.y < floor - 3;
+  cancelPropVisit(state, areas, dims);
+  if (airborne) enterFall(state, input, areas, dims);
+}
+
+/** Clearance or target movement can hold a scripted walk open without approaching its destination. */
+function propTravelStalled(v: PropPlaySession, distance: number, dt: number, dims: CatDimensions, crossedScreen: boolean): boolean {
+  if (v.travelBest === undefined || crossedScreen || distance + Math.max(3, 7 * dims.scale) <= v.travelBest) {
+    v.travelBest = distance;
+    v.travelStillSec = 0;
+  } else {
+    v.travelStillSec = (v.travelStillSec ?? 0) + dt;
+  }
+  return (v.travelStillSec ?? 0) >= PROP_TRAVEL_STALL_SEC;
+}
+
 function syncPropVisitMetadata(v: PropPlaySession, fallbackX: number): void {
+  v.travelBest = undefined;
+  v.travelStillSec = undefined;
   const b = v.beats[v.beat];
   v.phase = propBeatPhase(b);
   if (!b) return;
@@ -2659,9 +2696,28 @@ function petDropSurfaces(input: PetBrainInput, padPx = 0, closedBoxesOnly = fals
     // The arch crest fits one pet standing on it; the mushroom cap and tunnel top are shared (with slots).
     if (!closedBox && (holders.length >= propLeaseCapacity(p, input) || p.behaviour === 'pose' && holders.some((h) => h.y < p.y - (p.y - p.petTopY!) / 2))) continue;
     // `padPx` widens only the catch test (her feet's footprint, not her centre); landing clamps to the real top.
-    out.push({ kind: 'prop', propId: p.id, x1: p.x - p.petTopHalfW - padPx, x2: p.x + p.petTopHalfW + padPx, y: p.petTopY });
+    const center = p.petTopX ?? p.x;
+    const pad = p.petTopBalance ? Math.min(4, padPx) : padPx;
+    out.push({ kind: 'prop', propId: p.id, x1: center - p.petTopHalfW - pad, x2: center + p.petTopHalfW + pad, y: p.petTopY });
   }
   return out;
+}
+
+/**
+ * A deliberate drop over Usage Bloom should reach its physical top rather than
+ * catch the title bar of an app behind the toy. Only bypass virtual window
+ * ledges, and only when the existing free-top list has Bloom as the next
+ * surface. Real objects, monitor floors, and slot reservations still win.
+ */
+function ownerDropSurface(
+  x: number, y: number, windows: readonly WindowRect[], areas: readonly WorkAreaRect[],
+  dims: CatDimensions, orb: PetBrainInput['orb'], surfaces: readonly Surface[],
+): Surface {
+  const nearest = nearestSurfaceBelow(x, y, windows, areas, dims.perchMinWidth, orb, dims.orbSitOffsetY, surfaces);
+  if (nearest.kind !== 'window' || !surfaces.some((s) =>
+    s.kind === 'prop' && isUsageBloomPropId(s.propId) && x >= s.x1 && x <= s.x2 && s.y >= y - 2)) return nearest;
+  const physical = nearestSurfaceBelow(x, y, [], areas, dims.perchMinWidth, orb, dims.orbSitOffsetY, surfaces);
+  return physical.kind === 'prop' && isUsageBloomPropId(physical.propId) ? physical : nearest;
 }
 
 /** Picks the nearest x within `[lo, hi]` on a prop's top that is clear of any stacked items, falling back to `wantX`. */
@@ -2711,7 +2767,7 @@ function dropFloorTarget(state: PetBrainState, fromY: number, groundY: number, i
     if (holders >= propLeaseCapacity(p, input)) continue;
     const dx = Math.abs(state.x - p.x);
     if (p.petTopY !== undefined && p.petTopHalfW !== undefined && !free.has(p.id) && !(p.behaviour === 'perch' && p.topItems?.length) &&
-      dx <= p.petTopHalfW && fromY <= p.petTopY + 2) {
+      Math.abs(state.x - (p.petTopX ?? p.x)) <= p.petTopHalfW && fromY <= p.petTopY + 2) {
       if (holders > 0) return { prop: p, landing: 'wait' };
       continue;
     }
@@ -2770,6 +2826,11 @@ function startDropPlay(
   if (!beats.length) return false;
   beginPropSession(state, prop, beats, side);
   if (onBoxLid) state.propVisit!.onBoxLid = true;
+  if (landing === 'top' && prop.petTopBalance && state.propVisit) {
+    state.propVisit.onBalanceTop = true;
+    state.propVisit.lastPropX = prop.petTopX ?? prop.x;
+    state.propVisit.lastPropFeetY = prop.petTopY;
+  }
   state.squash = -0.22;
   state.noInteractionSec = 0;
   return true;
@@ -2781,7 +2842,8 @@ function landOnPropTop(state: PetBrainState, prop: PetPropInput, fromY: number, 
   state.y = prop.petTopY;
   const half = prop.petTopHalfW;
   const inset = Math.min(dims.edgeMargin, half / 2);
-  state.x = prop.behaviour === 'pose' ? prop.x : freePropTopX(prop, state.x, prop.x - half + inset, prop.x + half - inset);
+  const center = prop.petTopX ?? prop.x;
+  state.x = prop.behaviour === 'pose' || prop.petTopBalance ? center : freePropTopX(prop, state.x, center - half + inset, center + half - inset);
   state.fallVy = 0;
   state.fallVx = 0;
   state.fallShortHop = false;
@@ -2805,8 +2867,8 @@ function beginPropVisit(state: PetBrainState, input: PetBrainInput, dims: CatDim
     state.stateDuration = 0.8;
     return true;
   }
-  let roll = nextRng(state) * available.reduce((sum, p) => sum + p.weight, 0);
-  const prop = available.find((p) => (roll -= p.weight) <= 0) ?? available[0];
+  const prop = chooseAmbientProp(available, dims, input.others ?? [], nextRng(state));
+  if (!prop) return false;
   state.perchCooldownSec = Math.max(state.perchCooldownSec, 8);
   return startPropPlay(state, prop, input, dims, areas, false);
 }
@@ -2824,7 +2886,8 @@ function stepPropVisit(
   if (!visit) return false;
   const prop = protectedBox ?? input.props?.find((p) => p.id === visit.id);
   if (!prop || state.mode !== 'prop' || (!protectedBox && (input.settings.rested || input.focusRunning || input.social || state.goal || input.pointerEvents.length))) {
-    cancelPropVisit(state, areas, dims);
+    if (!prop && state.mode === 'prop') recoverPropVisit(state, input, areas, dims);
+    else cancelPropVisit(state, areas, dims);
     return false;
   }
   state.propVisit = { ...visit };
@@ -2870,17 +2933,25 @@ function stepPropVisit(
     return true;
   }
   // Carry the pet and shift remaining beat coordinates 1:1 whenever the user drags/moves the prop!
-  const prevPropX = v.lastPropX ?? prop.x;
+  if (v.onBalanceTop && (!prop.petTopBalance || prop.petTopY === undefined || prop.petTopHalfW === undefined) &&
+    propBeatInProp(v.beats?.[v.beat], v.elapsed)) {
+    recoverPropVisit(state, input, areas, dims);
+    return true;
+  }
+  if (!prop.boxClosed) v.waitingForLid = false;
+  const propX = v.onBalanceTop ? prop.petTopX ?? prop.x : prop.x;
+  const propFeetY = v.onBalanceTop ? prop.petTopY ?? prop.feetY : prop.feetY;
+  const prevPropX = v.lastPropX ?? propX;
   const prevPropY = v.lastPropY ?? prop.y;
-  const prevPropFeetY = v.lastPropFeetY ?? prop.feetY;
-  const propDx = prop.x - prevPropX;
+  const prevPropFeetY = v.lastPropFeetY ?? propFeetY;
+  const propDx = propX - prevPropX;
   const propDy = prop.y - prevPropY;
-  const propFeetDy = prop.feetY - prevPropFeetY;
+  const propFeetDy = propFeetY - prevPropFeetY;
   const propMoved = Math.abs(propDx) > 0.25 || Math.abs(propDy) > 0.25 || Math.abs(propFeetDy) > 0.25;
   if (propMoved) {
-    v.lastPropX = prop.x;
+    v.lastPropX = propX;
     v.lastPropY = prop.y;
-    v.lastPropFeetY = prop.feetY;
+    v.lastPropFeetY = propFeetY;
     v.startX += propDx;
     v.startY += propFeetDy;
     if (v.beats) {
@@ -2994,17 +3065,18 @@ function stepPropVisit(
           v.elapsed = 0;
         }
       } else state.y = prop.feetY;
+      v.waitingForLid = true;
       return true;
     }
-    cancelPropVisit(state, areas, dims);
+    recoverPropVisit(state, input, areas, dims);
     return true;
   }
 
   v.elapsed += dt;
   const maxBeatSec = beat.do === 'go_to' && beat.approach ? 35 : beat.do === 'play' && beat.isNap ? 105 : 22;
   if (v.elapsed > maxBeatSec) {
-    if (beat.do === 'go_to' && beat.approach) {
-      cancelPropVisit(state, areas, dims);
+    if (beat.do === 'go_to') {
+      recoverPropVisit(state, input, areas, dims);
       return true;
     }
     advance();
@@ -3026,12 +3098,14 @@ function stepPropVisit(
         v.lastLoopFxAt = v.elapsed;
       }
     }
+    const initialBeat = v.beat;
+    const startArea = monitorAt(state.x, state.y, areas);
     if (beat.approach) {
       stepGroundEdgeMove(state, beat.x, prop.y, speed, areas, dims, dt, {
         isFollowTarget: false,
         onArrive: (reachable) => {
           if (!reachable) {
-            cancelPropVisit(state, areas, dims);
+            recoverPropVisit(state, input, areas, dims);
             return;
           }
           advance();
@@ -3046,6 +3120,17 @@ function stepPropVisit(
         state.x = beat.x;
         if (beat.inProp) v.returned = true;
         advance();
+      }
+    }
+    if (state.propVisit === v && v.beat === initialBeat) {
+      const blockedEdge = (state.mode as PetModeState) === 'ground_idle';
+      const areaChanged = startArea !== monitorAt(state.x, state.y, areas);
+      if (blockedEdge || (state.mode === 'prop' &&
+        propTravelStalled(v, Math.abs(beat.x - state.x), dt, dims, areaChanged))) {
+        // The ground walker can turn around without an arrival callback at an unreachable edge.
+        state.mode = 'prop';
+        recoverPropVisit(state, input, areas, dims);
+        return true;
       }
     }
   } else if (beat.do === 'arc') {
@@ -3100,29 +3185,32 @@ function stepPropVisit(
       const prevVx = v.lastCartVx ?? 0;
       const sharpBump = prevVx * cartVx < -35000 || Math.abs(cartVx - prevVx) > 950;
       v.lastCartVx = cartVx;
+      // Coasting and desktop samples fluctuate around thresholds. Damping and commit time
+      // stop the GPU mixer continually crossfading into the first frame of either clip.
+      const smooth = v.cartSpeedSmooth ?? 0;
+      v.cartSpeedSmooth = smooth + (cartSpeed - smooth) * Math.min(1, dt / 0.15);
+      if (sharpBump || v.cartSpeedSmooth > 780 * dims.scale) {
+        v.cartReaction = 'social_startle_jump';
+        v.cartReactionUntil = state.time + 0.75;
+      } else if (state.time >= (v.cartReactionUntil ?? 0)) {
+        const threshold = (v.cartReaction === 'happy_hop' ? 50 : 85) * dims.scale;
+        v.cartReaction = v.cartSpeedSmooth > threshold ? 'happy_hop' : undefined;
+        v.cartReactionUntil = v.cartReaction ? state.time + 0.65 : undefined;
+      }
       const canEmitFx = state.time - (v.cartFxAt ?? -99);
-      if (cartSpeed > 780 * dims.scale || sharpBump) {
-        // Too fast or slammed into a wall / whipped around: startled / afraid!
-        v.clip = 'social_startle_jump';
+      if (v.cartReaction === 'social_startle_jump') {
+        v.clip = v.cartReaction;
         v.yaw = 'three_quarter';
         if (canEmitFx >= 0.45) {
           pushFx({ kind: 'puff', x: state.x, y: state.y - dims.hitH * 0.9, count: 2 });
           v.cartFxAt = state.time;
         }
-      } else if (cartSpeed > 320 * dims.scale) {
-        // Fast joyride: excited!
-        v.clip = 'happy_hop';
+      } else if (v.cartReaction === 'happy_hop') {
+        v.clip = v.cartReaction;
         v.yaw = 'three_quarter';
-        if (canEmitFx >= 0.55) {
-          pushFx({ kind: 'sparkle', x: state.x, y: state.y - dims.hitH * 0.9, count: 2 });
-          v.cartFxAt = state.time;
-        }
-      } else if (cartSpeed > 65 * dims.scale) {
-        // Gentle cruise: happy!
-        v.clip = 'happy_hop';
-        v.yaw = 'profile';
-        if (canEmitFx >= 0.9) {
-          pushFx({ kind: 'heart', x: state.x, y: state.y - dims.hitH * 0.9, count: 1 });
+        const fast = v.cartSpeedSmooth > 320 * dims.scale;
+        if (canEmitFx >= (fast ? 0.55 : 0.9)) {
+          pushFx({ kind: fast ? 'sparkle' : 'heart', x: state.x, y: state.y - dims.hitH * 0.9, count: fast ? 2 : 1 });
           v.cartFxAt = state.time;
         }
       }
@@ -3187,6 +3275,8 @@ function stepIndependentPetBrain(
   if (visit && (!input.settings.enabled || input.fullscreen ||
     (!boxVisit && (input.focusRunning || input.settings.rested || input.pointerEvents.length || input.social)))) {
     cancelPropVisit(state, areas, dims);
+  } else if (visit && !dropProps(input).some((p) => p.id === visit.id)) {
+    recoverPropVisit(state, input, areas, dims);
   }
   state.time += dt;
   // Every trip starts at a walk; the gait only builds up while she keeps travelling.
@@ -3434,15 +3524,8 @@ function stepIndependentPetBrain(
         const underTop = dropSurfaces.find((s) => state.x >= s.x1 && state.x <= s.x2 &&
           state.y > s.y && state.y <= s.y + 42 * dims.scale);
         if (underTop) state.y = underTop.y - 2;
-        const below = nearestSurfaceBelow(
-          state.x,
-          state.y,
-          input.windows,
-          areas,
-          dims.perchMinWidth,
-          input.focusRunning ? input.orb : null,
-          dims.orbSitOffsetY,
-          dropSurfaces,
+        const below = ownerDropSurface(
+          state.x, state.y, input.windows, areas, dims, input.focusRunning ? input.orb : null, dropSurfaces,
         );
         // Released right at an item's top or right beside an item: go through the fall step so the play starts there.
         const toItem = below.kind === 'prop' || (dropPlay &&
@@ -3691,7 +3774,7 @@ function stepIndependentPetBrain(
     state.playPropNonce !== playProp.nonce &&
     (!playProp.petId || playProp.petId === selfPetId) &&
     !input.focusRunning && !input.settings.rested && !input.social &&
-    !['held', 'petted', 'fall', 'hidden'].includes(state.mode),
+    !['held', 'fall', 'hidden'].includes(state.mode) && (playProp.ownerOrder || state.mode !== 'petted'),
   );
   let cameraReactedNear = false;
   const camera = input.camera;
@@ -3736,11 +3819,25 @@ function stepIndependentPetBrain(
   }
   if (playProp && state.playPropNonce !== playProp.nonce) {
     state.playPropNonce = playProp.nonce;
-    if (wantsPlayProp) {
-      const targetProp = input.props?.find((p) => p.id === playProp.id);
-      if (targetProp) {
+    if (wantsPlayProp && playProp.ownerOrder === 'bed') {
+      const bed = input.beds?.find((p) => p.id === playProp.id);
+      if (bed && bed.id !== state.inBedId && !input.others?.some((pet) => pet.bedId === bed.id)) {
         cancelPropVisit(state, areas, dims);
-        startPropPlay(state, targetProp, input, dims, areas, true, cameraReactedNear);
+        state.goal = { kind: 'bed', x: bed.x, y: bed.y, windowId: null, elapsed: 0, bedId: bed.id, purpose: 'sit' };
+        if (!state.inBedId) {
+          state.mode = state.perchedWindowId === null ? 'ground_idle' : 'perch_sit';
+          state.oneShotRemaining = 0;
+        }
+        state.modeTimer = 0;
+        state.ownerOrderAcceptedNonce = playProp.nonce;
+        return { state, output: buildOutput(state, fxList ?? EMPTY_FX, dims) };
+      }
+    } else if (wantsPlayProp) {
+      const targetProp = input.props?.find((p) => p.id === playProp.id);
+      if (targetProp && (!playProp.ownerOrder || (!perchBlocked(targetProp, dims) && !(isBoxPropId(targetProp.id) && targetProp.boxClosed)))) {
+        cancelPropVisit(state, areas, dims);
+        const started = startPropPlay(state, targetProp, input, dims, areas, true, cameraReactedNear);
+        if (started && playProp.ownerOrder === 'prop') state.ownerOrderAcceptedNonce = playProp.nonce;
         return { state, output: buildOutput(state, fxList ?? EMPTY_FX, dims) };
       }
     }
@@ -4167,16 +4264,10 @@ function stepIndependentPetBrain(
         return { state, output: buildOutput(state, fxList ?? EMPTY_FX, dims) };
       }
     }
-    const below = nearestSurfaceBelow(
-      state.x,
-      prevY,
-      fallWindows,
-      areas,
-      dims.perchMinWidth,
-      orbLanding,
-      dims.orbSitOffsetY,
-      state.dropFromY !== undefined ? petDropSurfaces(input, dropFootPad(dims), !dropPlay) : [],
-    );
+    const below = state.dropFromY !== undefined
+      ? ownerDropSurface(state.x, prevY, fallWindows, areas, dims, orbLanding,
+        petDropSurfaces(input, dropFootPad(dims), !dropPlay))
+      : nearestSurfaceBelow(state.x, prevY, fallWindows, areas, dims.perchMinWidth, orbLanding, dims.orbSitOffsetY);
     const nearestBelow = nearestWorkArea(state.x, state.y, areas);
     const fellPastShallowMonitor = prevY > below.y && state.y >= nearestBelow.y + nearestBelow.h;
     const fallTimedOut = state.modeTimer >= (MODE_SAFETY_CAPS_SEC.fall ?? 6.0);
@@ -4895,7 +4986,7 @@ function stepIndependentPetBrain(
         state.perchedWindowId = null;
         state.hopStartX = state.x;
         state.hopStartY = state.y;
-        state.hopTargetX = clamp(state.x, candidate.x1 + dims.edgeMargin, candidate.x2 - dims.edgeMargin);
+        state.hopTargetX = chooseAmbientX(state.x, candidate.x1 + dims.edgeMargin, candidate.x2 - dims.edgeMargin, candidate.y, dims, input.others ?? []);
         state.hopTargetY = candidate.y;
         state.hopElapsed = 0;
         state.hopDuration = 0.45;
@@ -5006,7 +5097,7 @@ function stepIndependentPetBrain(
               : edgeRoll < 0.36
                 ? rightEnd
                 : leftEnd + nextRng(state) * span;
-          state.walkTargetX = clamp(target, leftEnd, rightEnd);
+          state.walkTargetX = chooseAmbientX(target, leftEnd, rightEnd, surface.y, dims, input.others ?? []);
           state.walkTargetY = null;
           state.mode = 'perch_walk';
         } else {
@@ -5019,8 +5110,8 @@ function stepIndependentPetBrain(
           const destMargin = effectiveGroundMargin(destWa, dims);
           const span = Math.max(20, destWa.w - destMargin * 2);
           const target = destWa.x + destMargin + nextRng(state) * span;
-          state.walkTargetX = clamp(target, destWa.x + destMargin, destWa.x + destWa.w - destMargin);
           state.walkTargetY = destWa.y + destWa.h;
+          state.walkTargetX = chooseAmbientX(target, destWa.x + destMargin, destWa.x + destWa.w - destMargin, state.walkTargetY, dims, input.others ?? []);
           state.mode = 'ground_walk';
         }
         state.modeTimer = 0;
@@ -5121,6 +5212,11 @@ function stepPetBrainCore(prevState: PetBrainState, input: PetBrainInput, dtSeco
     const selfId = input.petId ?? input.settings.pets[0].id;
     const all = [{ id: selfId, x: prevState.x, y: prevState.y, mode: prevState.mode, propId: prevState.propVisit?.id ?? prevState.socialPropId ?? prevState.inBedId ?? prevState.hopTargetBedId }, ...input.others];
     const order = input.settings.pets.map((p) => p.id);
+    const availablePets = all.filter((p) => !p.propId && ['ground_idle', 'sit', 'perch_sit'].includes(p.mode));
+    availablePets.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+    const emptyProps = availablePets.length < 2 ? [] : input.props.filter((prop) =>
+      !(isBoxPropId(prop.id) && prop.boxClosed) && !all.some((pet) => pet.propId === prop.id));
+    const ambientAssignments = emptyProps.length > 1 ? distributeEmptyProps(emptyProps, availablePets) : null;
     const props = input.props.filter((prop) => {
       // Pets already playing keep their lease (a pet dropped onto a shared mushroom or tunnel must not lose
       // its session to the pet-order sort and fall through). New visitors join up to the item's join limit:
@@ -5133,6 +5229,8 @@ function stepPetBrainCore(prevState: PetBrainState, input: PetBrainInput, dtSeco
         const occupants = occupantsAll.filter((p) => p.id !== selfId);
         return occupantsAll.length > occupants.length || occupants.length < join;
       }
+      const assigned = ambientAssignments?.get(prop.id);
+      if (assigned) return assigned === selfId;
       const occupants = occupantsAll.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
       const mine = occupants.findIndex((p) => p.id === selfId);
       if (mine >= 0) return mine < Math.max(keep, join);
@@ -5170,7 +5268,11 @@ function stepPetBrainCore(prevState: PetBrainState, input: PetBrainInput, dtSeco
         if (free) claimed.set(free.id, id);
       }
     }
-    beds = beds.filter((b) => !peers.some((p) => reserved(p) === b.id) && (claimed.get(b.id) === selfId || prevState.mode === 'held'));
+    const orderedBed = input.playProp?.ownerOrder === 'bed' && input.playProp.petId === selfId &&
+      (prevState.playPropNonce !== input.playProp.nonce ||
+        (prevState.ownerOrderAcceptedNonce === input.playProp.nonce && prevState.goal?.bedId === input.playProp.id))
+      ? input.playProp.id : null;
+    beds = beds.filter((b) => !peers.some((p) => reserved(p) === b.id) && (b.id === orderedBed || claimed.get(b.id) === selfId || prevState.mode === 'held'));
   }
   const orbOwner = peers.find((p) => p.mode === 'orb_attend' || p.mode === 'orb_nap');
   const selfOrb = prevState.mode === 'orb_attend' || prevState.mode === 'orb_nap' || prevState.perchedOnOrb || prevState.hopTargetOrb;

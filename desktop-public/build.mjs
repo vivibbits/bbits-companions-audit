@@ -23,7 +23,7 @@ if (localPlaytest && (!main || !flags.includes('--profile') || flags.includes('-
 const profile = await readReleaseProfile(root, main, flags);
 // Regular local Companion installers and their previews include Ash Bed.
 // Do not copy the raw Tripo export into a source export or standalone repo.
-const bundleAshBed = Boolean(main && profile && !flags.includes('--export'));
+const bundleAshBed = Boolean(main && profile && !flags.includes('--export')) || (!main && process.env.BBITS_OFFICIAL_BUNDLE_ASH_BED === '1');
 const itemProfile = profile ? await createItemProfile(root, profile.itemIds, profile.itemSizes) : null;
 // Only explicitly reviewed CC0 recordings are eligible for a Companion build.
 const keycapSourceDir = 'pets/workshop/sfx/recorded-keycap';
@@ -116,8 +116,18 @@ const result = await postcss([tailwind({
   config: join(root, 'tailwind.config.ts'),
   content: { relative: true, files: [...inputs].filter(file => file.endsWith('.tsx')).map(file => join(root, file)) },
 }), autoprefixer]).process(['@tailwind base; @tailwind components; @tailwind utilities;', ...css, local].join('\n'), { from: undefined });
-await writeFile(join(dist, 'main.css'), result.css);
-for (const file of bundle.outputFiles) await writeFile(file.path, file.contents);
+// esbuild emits main.css for CSS modules. Keep those authored rules, but never let
+// its CSS output overwrite the full shell/theme stylesheet at the same path.
+const appStyles = [result.css];
+for (const file of bundle.outputFiles) {
+  if (resolve(file.path) === resolve(dist, 'main.css')) appStyles.push(file.text);
+  else await writeFile(file.path, file.contents);
+}
+const publicStyles = appStyles.join('\n');
+if (!publicStyles.includes('.deskorb-stage') || !publicStyles.includes('.deskorb-dial')) {
+  throw new Error('Public Companion bundle is missing the Orb and scene styles.');
+}
+await writeFile(join(dist, 'main.css'), publicStyles);
 const defaultSkin = profile?.defaultThemeId ?? 'cozy-paper';
 const html = (await readFile(join(root, 'desktop-public/index.html'), 'utf8'))
   .replace('data-skin="cozy-paper"', 'data-skin="' + defaultSkin + '"')
@@ -168,7 +178,7 @@ if (characters.characterIds.includes('gugugaga')) for (const line of ['gugugaga_
 }
 if (bundleAshBed) art.add('pets/dev-furniture/UnityAshBed.glb');
 art.add('fonts/fonts.css');
-for (const [, asset] of result.css.matchAll(/url\(\s*["']?\/([^"')?#\s]+)["']?\s*\)/g)) {
+for (const [, asset] of publicStyles.matchAll(/url\(\s*["']?\/([^"')?#\s]+)["']?\s*\)/g)) {
   if (!approvedAsset.test(asset) || asset.includes('..') || (profile && !skinAssetAllowed(asset, profile.themeIds))) continue;
   try {
     if ((await lstat(join(root, 'public', asset))).isFile()) art.add(asset);

@@ -19,6 +19,7 @@ import {
 export interface BedSnapshot {
   back: string;
   front: string;
+  loadStatus?: 'loading' | 'failed' | 'unavailable';
 }
 
 function emptySvg(): string {
@@ -36,6 +37,7 @@ function fallbackSnapshot(kind: BedKind): BedSnapshot {
         `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40" preserveAspectRatio="none"><ellipse cx="50" cy="22" rx="48" ry="17" fill="${fill}"/><ellipse cx="50" cy="18" rx="38" ry="11" fill="${inner}"/></svg>`,
       ),
     front: emptySvg(),
+    loadStatus: 'loading',
   };
 }
 
@@ -128,84 +130,83 @@ export function renderPlacedModel(renderer: THREE.WebGLRenderer, root: THREE.Gro
   return { back, front };
 }
 
-let cachedPromise: Promise<Record<BedKind, BedSnapshot>> | null = null;
-
-/** Renders both beds once with a temporary WebGL renderer, then disposes it. */
-export function loadBedSnapshots(): Promise<Record<BedKind, BedSnapshot>> {
-  if (cachedPromise) return cachedPromise;
-  cachedPromise = (async () => {
-    const result = getFallbackBedSnapshots();
-    if (typeof document === 'undefined') return result;
-    const canvas = document.createElement('canvas');
-    let renderer: THREE.WebGLRenderer | null = null;
-    try {
-      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
-    } catch {
-      return result;
-    }
-    try {
-      renderer.setPixelRatio(1);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
-      const loader = new GLTFLoader();
-      for (const kind of BED_KINDS) {
-        try {
-          const gltf = await loader.loadAsync(BED_SPECS[kind].url);
-          const spec = BED_SPECS[kind];
-          const snap = renderPlacedModel(renderer, gltf.scene, spec, bedSnapshotCrop(kind), spec.frontLip !== false);
-          if (snap.back.startsWith('data:image/png')) result[kind] = snap;
-        } catch {
-          // Keep the placeholder for this bed.
-        }
-      }
-    } finally {
-      renderer.dispose();
-    }
-    return result;
-  })();
-  return cachedPromise;
-}
-
-const rotatedBeds = new Map<string, Promise<BedSnapshot>>();
+const snapshots = new Map<string, Promise<BedSnapshot>>();
+const MODEL_TIMEOUT_MS = 12_000;
 
 export function bedSnapshotKey(kind: BedKind, rotation = 0, rotationX = 0, rotationZ = 0): string {
   return kind + ':' + placementAngleKey((Math.round(rotation) % 360 + 360) % 360,rotationX,rotationZ);
 }
 
-/** Bakes a turned copy only when its angle is committed, not on each pointer move. */
+export function retryBedSnapshot(kind: BedKind, rotation = 0, rotationX = 0, rotationZ = 0): void {
+  snapshots.delete(bedSnapshotKey(kind, rotation, rotationX, rotationZ));
+}
+
+export async function withPlacementLoadDeadline<T>(load: (signal: AbortSignal) => Promise<T>, disposeLate: (asset: T) => void) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      load(controller.signal).then(asset => {
+        if (controller.signal.aborted) { disposeLate(asset); throw new Error('3D model timed out'); }
+        return asset;
+      }),
+      new Promise<never>((_, reject) => { timer = setTimeout(() => {
+        controller.abort();
+        reject(new Error('3D model timed out'));
+      }, MODEL_TIMEOUT_MS); }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+export function loadSnapshotModel(modelUrl: string) {
+  return withPlacementLoadDeadline(async signal => {
+    const url = new URL(modelUrl, document.baseURI);
+    const response = await fetch(url, { signal });
+    if (!response.ok) throw new Error('3D model unavailable');
+    return new GLTFLoader().parseAsync(await response.arrayBuffer(), new URL('.', url).href);
+  }, gltf => disposeTree(gltf.scene));
+}
+
+/** Load and render one model; unrelated beds can finish independently. */
 export function loadBedSnapshot(kind: BedKind, rotation = 0, rotationX = 0, rotationZ = 0): Promise<BedSnapshot> {
   const yaw = (Math.round(rotation) % 360 + 360) % 360;
-  if (!yaw && !rotationX && !rotationZ) return loadBedSnapshots().then(s => s[kind]);
-  const cacheKey = bedSnapshotKey(kind, yaw,rotationX,rotationZ);
-  const previous = rotatedBeds.get(cacheKey);
+  const key = bedSnapshotKey(kind, yaw, rotationX, rotationZ);
+  const previous = snapshots.get(key);
   if (previous) return previous;
-  const result = (async () => {
-    if (typeof document === 'undefined') return fallbackSnapshot(kind);
+  const result = (async (): Promise<BedSnapshot> => {
+    const fallback = fallbackSnapshot(kind);
+    if (typeof document === 'undefined') return fallback;
     let renderer: THREE.WebGLRenderer | undefined;
+    let root: THREE.Group | undefined;
+    let downloaded = false;
     try {
+      const spec = BED_SPECS[kind];
+      const model = await loadSnapshotModel(spec.url);
+      downloaded = true;
+      root = new THREE.Group();
+      root.add(model.scene);
       renderer = new THREE.WebGLRenderer({ canvas: document.createElement('canvas'), alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'low-power' });
       renderer.setPixelRatio(1);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      const spec = BED_SPECS[kind];
-      const model = await new GLTFLoader().loadAsync(spec.url);
-      const pivot = new THREE.Group();
-      pivot.add(model.scene);
       const crop = bedSnapshotCrop(kind, yaw, rotationX, rotationZ);
-      pivot.rotation.set(THREE.MathUtils.degToRad(rotationX),THREE.MathUtils.degToRad(yaw),THREE.MathUtils.degToRad(rotationZ),'YXZ');
-      pivot.position.y=crop.groundLift;
-      return renderPlacedModel(renderer,pivot,spec,crop,spec.frontLip !== false);
+      root.rotation.set(THREE.MathUtils.degToRad(rotationX),THREE.MathUtils.degToRad(yaw),THREE.MathUtils.degToRad(rotationZ),'YXZ');
+      root.position.y = crop.groundLift;
+      const snap = renderPlacedModel(renderer, root, spec, crop, spec.frontLip !== false);
+      root = undefined; // renderPlacedModel owns disposal on success.
+      return snap.back.startsWith('data:image/png') ? snap : { ...fallback, loadStatus: 'unavailable' };
     } catch {
-      return (await loadBedSnapshots())[kind];
+      return { ...fallback, loadStatus: downloaded ? 'unavailable' : 'failed' };
     } finally {
+      if (root) disposeTree(root);
       renderer?.dispose();
       renderer?.forceContextLoss();
     }
   })();
-  if (rotatedBeds.size >= 32) rotatedBeds.delete(rotatedBeds.keys().next().value!);
-  rotatedBeds.set(cacheKey, result);
+  if (snapshots.size >= 32) snapshots.delete(snapshots.keys().next().value!);
+  snapshots.set(key, result);
   return result;
 }
 
-export function resetBedSnapshotCacheForTests(): void {
-  cachedPromise = null;
-  rotatedBeds.clear();
-}
+export function resetBedSnapshotCacheForTests(): void { snapshots.clear(); }

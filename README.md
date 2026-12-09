@@ -26,6 +26,8 @@ BBits Companions is in Early Access. Right now, it’s a desktop pet with a focu
 
 I’ll keep fixing bugs, polishing the character models and animations, and adding more companions over time.
 
+The optional add-ons, including Task Desk, Usage Bloom, and Mailbox, are not available in this public build. I am still working on them. The desktop companions, toys, focus timer, and music player do not require them.
+
 ## Make your own companion
 
 I don’t include third-party characters I don’t have permission to distribute in the public build. You can make your own original model and import it as a Creator Pack on your device. If a model uses someone else’s character or assets, only use it as the rights holder permits, and don’t share it without permission.

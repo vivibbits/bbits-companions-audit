@@ -1,8 +1,28 @@
 import { modelBox, placementOrientation, type PlacementPoint } from './placementOrientation';
 import { BED_PX_PER_METRE, BED_SNAPSHOT_PPM, projectBedPoint, settleBedOnFloor, type BedModelSpec, type PetBedInput } from './beds';
-import { getItemManifest, getItemPetSurface, getItemSurface, getPetItem, isBoxPropId, isBoomboxPropId, stackFootprintHalfW, stackSupportRoom, type PropBehaviour } from './petItems';
+import { baseItemId, getItemManifest, getItemPetSurface, getItemSurface, getItemToySupport, getPetItem, isBoxPropId, isBoomboxPropId, stackFootprintHalfW, stackSupportRoom, type PropBehaviour } from './petItems';
 import { clampDeskPetScale, clampObjectSize, getDevItemSizeDefault, getPetItemSpawnSize, type PlacedProp } from './settings';
 import { monitorAt, nearestWorkArea, normalizedWorkAreas, type Surface, type WorkAreaRect } from './perch';
+
+import { supportHalfSpan } from './modelSupportProfiles';
+import { uprightPropGroundContacts } from './propGroundContacts';
+
+/** Tiny edge cushion to keep antialiased bases out of the physical taskbar boundary. */
+export const UPRIGHT_CONTACT_CLEARANCE_M = .009;
+const uprightContactCache = new Map<string, number>();
+function measuredUprightFloor(id: string, yaw: number, spec: BedModelSpec, pose: ReturnType<typeof placementOrientation>): number | undefined {
+  const base = baseItemId(id);
+  const contacts = uprightPropGroundContacts[base];
+  if (!contacts?.length) return undefined;
+  const key = base + ':' + yaw;
+  const cached = uprightContactCache.get(key);
+  if (cached !== undefined) return cached;
+  const value = Math.max(...contacts.map(point => projectBedPoint(spec, ...pose.point(...point), BED_SNAPSHOT_PPM).sy)) +
+    UPRIGHT_CONTACT_CLEARANCE_M * BED_SNAPSHOT_PPM;
+  if (uprightContactCache.size >= 512) uprightContactCache.clear();
+  uprightContactCache.set(key, value);
+  return value;
+}
 
 const effScale = (scale: number, size?: number) => clampDeskPetScale(scale) * clampObjectSize(size);
 
@@ -47,6 +67,8 @@ export interface PetPropInput extends PetBedInput {
   /** Items with a `petSurface` only: her anchor y (state.y) standing on that top, and its half-width in px. */
   petTopY?: number;
   petTopHalfW?: number;
+  petTopX?: number;
+  petTopBalance?: boolean;
 }
 /** Shared with bed snapshots: identical camera, scale and floor projection. */
 export function propModelSpec(id: string): BedModelSpec {
@@ -107,7 +129,10 @@ export function propSnapshotCrop(id: string, rotation = 0, rotationX = 0, rotati
   const hitW = Math.max(1, Math.ceil(rawMaxX) - Math.floor(rawMinX));
   const hitH = Math.max(1, Math.ceil(rawMaxY) - Math.floor(rawMinY));
   const near = Math.max(...world.map(p => p[2]));
-  const floorSy = pose.tilted ? rawMaxY : projectBedPoint(spec, 0, min[1], near, BED_SNAPSHOT_PPM).sy;
+  // The box still controls safe crop/hit padding. A wide canopy, radio blade
+  // or chair back isn't a foot: anchor upright assets to their real base.
+  const floorSy = pose.tilted ? rawMaxY :
+    (measuredUprightFloor(id, rotation, spec, pose) ?? projectBedPoint(spec, 0, min[1], near, BED_SNAPSHOT_PPM).sy);
   return { minX, minY, w: maxX - minX, h: maxY - minY, floorSy, groundLift: pose.groundLift, hitLeft, hitTop, hitW, hitH };
 }
 export function getPropDimensions(id: string, scale: number, size?: number, rotation = 0, rotationX = 0, rotationZ = 0) {
@@ -206,6 +231,7 @@ export function toPetPropInputs(props: readonly PlacedProp[], scale: number): Pe
       // The perch's I4 feet line is the same measured cap top (features.topY); reuse it so the hand-over never pops.
       out.petTopY = item.behaviour === 'perch' ? out.feetY : petTop.y;
       out.petTopHalfW = petTop.halfW;
+      if (petTop.balance) { out.petTopX = (at?.x ?? p.x) + petTop.dx; out.petTopBalance = true; }
     }
     if (isBoxPropId(p.id)) {
       const pixelScale = BED_PX_PER_METRE * effScale(scale, p.size);
@@ -235,15 +261,18 @@ export function toPetPropInputs(props: readonly PlacedProp[], scale: number): Pe
  * A dropped pet standing on `id`'s `petSurface` (BRIEF-I5 section 7): her anchor y (`state.y`, whose model ground is
  * 16 canvas px above it, as for beds) for an item whose floor line is `floorY`, and the top's half-width in px.
  */
-export function petTopAnchor(id: string, floorY: number, scale: number, size?: number, rotation = 0, rotationX = 0, rotationZ = 0): { y: number; halfW: number } | null {
+export function petTopAnchor(id: string, floorY: number, scale: number, size?: number, rotation = 0, rotationX = 0, rotationZ = 0): { y: number; halfW: number; dx: number; balance: boolean } | null {
   const top = getItemPetSurface(id);
-  if (!top) return null;
+  if (!top || Math.abs(rotationX) > .5 || Math.abs(rotationZ) > .5) return null;
   const catS = clampDeskPetScale(scale);
   const s = catS * clampObjectSize(size);
   const k = BED_PX_PER_METRE * s / BED_SNAPSHOT_PPM;
   const pose = placedPropProjection(id,rotation,rotationX,rotationZ).pose;
-  const sy = projectBedPoint(propModelSpec(id), ...pose.point(0, top.topY, 0), BED_SNAPSHOT_PPM).sy;
-  return { y: floorY + (sy - propSnapshotCrop(id, rotation, rotationX, rotationZ).floorSy) * k + 16 * catS, halfW: top.halfWidth * BED_PX_PER_METRE * s };
+  const [px, py, pz] = pose.point(top.centerX ?? 0, top.topY, top.centerZ ?? 0);
+  const sy = projectBedPoint(propModelSpec(id), px, py, pz, BED_SNAPSHOT_PPM).sy;
+  return { y: floorY + (sy - propSnapshotCrop(id, rotation, rotationX, rotationZ).floorSy) * k + 16 * catS,
+    halfW: supportHalfSpan(top, rotation * Math.PI / 180) * BED_PX_PER_METRE * s,
+    dx: px * BED_PX_PER_METRE * s, balance: !!top.balance };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -305,8 +334,16 @@ export function propSurfaceRect(support: PlacedProp, scale: number): { id: strin
 export function propToySurfaces(props: readonly PlacedProp[], scale: number): Surface[] {
   const out: Surface[] = [];
   for (const p of props) {
-    const r = propSurfaceRect(p, scale);
-    if (r) out.push({ kind: 'prop', propId: r.id, x1: r.x1, x2: r.x2, y: r.y });
+    const top = getItemToySupport(p.id);
+    if (!top || p.hovering || p.on || Math.abs(p.rotationX ?? 0) > .5 || Math.abs(p.rotationZ ?? 0) > .5) continue;
+    const rotation = p.rotation ?? 0;
+    const { pose } = placedPropProjection(p.id, rotation);
+    const [x,y,z] = pose.point(top.centerX ?? 0, top.topY, top.centerZ ?? 0);
+    const s = BED_PX_PER_METRE * effScale(scale, p.size);
+    const dx = x * s;
+    const half = supportHalfSpan(top, rotation * Math.PI / 180) * s;
+    const screenY = (projectBedPoint(propModelSpec(p.id), x, y, z, BED_SNAPSHOT_PPM).sy - propSnapshotCrop(p.id, rotation).floorSy) * s / BED_SNAPSHOT_PPM;
+    out.push({ kind: 'prop', propId: p.id, x1: p.x + dx - half, x2: p.x + dx + half, y: p.y + (p.screenOffsetY ?? 0) + screenY, toyFit: true });
   }
   return out;
 }

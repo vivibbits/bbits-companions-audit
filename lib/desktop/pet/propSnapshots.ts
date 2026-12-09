@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { placementAngleKey } from './placementOrientation';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { renderPlacedModel, type BedSnapshot } from './bedSnapshots';
+import { loadSnapshotModel, renderPlacedModel, type BedSnapshot } from './bedSnapshots';
 import { baseItemId, DEV_TASK_DESK_ID, getPetItem, loadItemsManifest } from './petItems';
 import { propModelSpec, propSnapshotCrop } from './placedProps';
 import { adaptWorkshopMaterials } from './workshop/workshopMaterialAdapter';
 
-const cache = new Map<string, Promise<BedSnapshot>>();
+export type PropModelStatus = 'loading' | 'ready' | 'failed' | 'unavailable';
+export type PropSnapshot = BedSnapshot & { modelStatus?: PropModelStatus };
+const cache = new Map<string, Promise<PropSnapshot>>();
 const SNAPSHOT_CACHE_LIMIT = 32;
 export function fallbackPropSnapshot(id: string): BedSnapshot {
   if (baseItemId(id) === DEV_TASK_DESK_ID) return { back: getPetItem(id)?.icon ?? '', front: '' };
@@ -19,7 +20,7 @@ export function propSnapshotKey(id: string, rotation = 0, rotationX = 0, rotatio
   return `${baseItemId(id)}:${placementAngleKey(rotation,rotationX,rotationZ)}`;
 }
 
-export function loadPropSnapshot(id: string, rotation = 0, rotationX = 0, rotationZ = 0): Promise<BedSnapshot> {
+export function loadPropSnapshot(id: string, rotation = 0, rotationX = 0, rotationZ = 0): Promise<PropSnapshot> {
   const key = propSnapshotKey(id, rotation,rotationX,rotationZ);
   const cached = cache.get(key);
   if (cached) {
@@ -27,17 +28,19 @@ export function loadPropSnapshot(id: string, rotation = 0, rotationX = 0, rotati
     cache.set(key, cached);
     return cached;
   }
-  const promise = (async () => {
+  const promise = (async (): Promise<PropSnapshot> => {
     const fallback = fallbackPropSnapshot(id);
     if (typeof document === 'undefined') return fallback;
     await loadItemsManifest();
     let renderer: THREE.WebGLRenderer | null = null;
+    let downloaded = false;
     try {
       renderer = new THREE.WebGLRenderer({ canvas: document.createElement('canvas'), alpha: true, antialias: true,
         preserveDrawingBuffer: true, powerPreference: 'low-power' });
       renderer.setPixelRatio(1); renderer.outputColorSpace = THREE.SRGBColorSpace;
       const spec = propModelSpec(id);
-      const gltf = await new GLTFLoader().loadAsync(spec.url);
+      const gltf = await loadSnapshotModel(spec.url);
+      downloaded = true;
       const box = new THREE.Box3().setFromObject(gltf.scene);
       if (!box.isEmpty() && Math.abs(box.min.y) > 0.001) {
         gltf.scene.position.y += -box.min.y;
@@ -49,10 +52,14 @@ export function loadPropSnapshot(id: string, rotation = 0, rotationX = 0, rotati
       pivot.position.y=crop.groundLift;
       pivot.add(gltf.scene);
       return renderPlacedModel(renderer,pivot,spec,crop,getPetItem(id)?.behaviour === 'tunnel');
-    } catch { return fallback; }
+    } catch { return { ...fallback, modelStatus: downloaded || !renderer ? 'unavailable' : 'failed' }; }
     finally { renderer?.dispose(); }
   })();
   cache.set(key, promise);
+  // Temporary failures must not become permanent cached placeholders.
+  void promise.then(result => {
+    if (result.modelStatus && cache.get(key) === promise) cache.delete(key);
+  }, () => { if (cache.get(key) === promise) cache.delete(key); });
   if (cache.size > SNAPSHOT_CACHE_LIMIT) {
     const oldest = cache.keys().next().value;
     if (oldest !== undefined) cache.delete(oldest);

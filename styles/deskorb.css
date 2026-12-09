@@ -2565,18 +2565,20 @@ button.deskorb-label.is-done:focus-visible,
 
 .deskorb-quick-active-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 4px 8px;
 }
 
 .deskorb-quick-active-copy {
   min-width: 0;
   overflow: hidden;
   color: var(--sk-pk-ink);
+  flex: 1 0 100%;
   font-size: 11.5px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .deskorb-quick-active-time {
@@ -2735,7 +2737,8 @@ button.deskorb-label.is-done:focus-visible,
 }
 
 .deskorb-quick-custom {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
@@ -2744,7 +2747,8 @@ button.deskorb-label.is-done:focus-visible,
 }
 
 .deskorb-quick-input {
-  flex: 1 1 120px;
+  width: 100%;
+  min-height: 32px;
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--sk-pk-rule-soft);
@@ -3456,3 +3460,7 @@ button.deskorb-label.is-done:focus-visible,
 .pet-load-status { display: none; position: absolute; inset: 66% auto auto 50%; transform: translateX(-50%); max-width: 94%; white-space: nowrap; border: 1px solid var(--sk-border, #d7c4ae); border-radius: 999px; padding: 5px 10px; background: var(--sk-surface-raised, #fff7e9); color: var(--sk-ink, #45382d); font: 600 11px/1.25 system-ui, sans-serif; pointer-events: none; }
 .pet-load-status span { display: none; }
 canvas[data-model-load-state="loading"] + .pet-load-status, canvas[data-model-load-state="failed"] + .pet-load-status, canvas[data-model-load-state="loading"] + .pet-load-status .pet-is-loading, canvas[data-model-load-state="failed"] + .pet-load-status .pet-load-failed { display: block; }
+
+[data-deskpet-yield-input] {
+  pointer-events: none !important;
+}

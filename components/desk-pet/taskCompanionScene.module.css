@@ -1,0 +1,16 @@
+.signal{position:absolute;left:62%;top:65%;width:max-content;max-width:120px;display:flex;align-items:center;gap:4px;pointer-events:none;color:var(--task-ink);line-height:1.1;filter:drop-shadow(0 2px 2px #44302455)}
+.badge,.word{background:#fff3dc;border:1px solid currentColor}
+.badge{display:grid;place-items:center;min-width:27px;height:27px;border-radius:9px;flex:0 0 auto;}
+.word{padding:3px 5px;border-radius:6px;font:650 10px/1.1 system-ui,sans-serif;white-space:nowrap;}
+.signal[data-task-work-phase=working] .badge{animation:work .9s ease-in-out 3}
+.signal[data-task-work-phase=checking] .badge{animation:peek .6s ease-in-out 2}
+.signal[data-task-work-phase=waiting] .badge,.signal[data-task-work-phase=blocked] .badge{animation:notice .8s ease 2}
+.signal[data-task-work-phase=done] .badge{animation:notice .55s ease 2}
+@keyframes work{50%{transform:translateY(-2px) rotate(-6deg)}}
+@keyframes peek{50%{transform:rotate(12deg) scale(1.08)}}
+@keyframes notice{45%{transform:translateY(-4px) scale(1.1)}}
+@media(prefers-reduced-motion:reduce){.signal .badge{animation:none!important}}
+
+.signal[data-task-work-phase=delegating] .badge{animation:peek .8s ease-in-out 3}
+@media(prefers-reduced-motion:reduce){.signal[data-task-work-phase=delegating] .badge{animation:none}}
+.difficulty { color: var(--task-ink); font-size: 11px; letter-spacing: 1px; padding-inline: 2px; }
